@@ -1,30 +1,26 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:lendbook/main.dart';
+import 'package:lendbook/screens/placeholder_screen.dart';
+import 'package:lendbook/utils/app_theme.dart';
+import 'package:lendbook/utils/formatters.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Placeholder screen shows the app name', (tester) async {
+    // Test the screen on its own, because main() needs a real Firebase connection.
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.lightTheme, home: const PlaceholderScreen()),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('LendBook'), findsWidgets);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('Currency is formatted as Sri Lankan Rupees', () {
+    expect(Formatters.currency(5000), 'Rs. 5,000.00');
+    expect(Formatters.currency(1234567.5), 'Rs. 1,234,567.50');
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Date is formatted as "2026 December 20"', () {
+    expect(Formatters.date(DateTime(2026, 12, 20)), '2026 December 20');
   });
 }

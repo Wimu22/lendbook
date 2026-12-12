@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "920784472368",
+    "project_id": "lendbook-3013c",
+    "storage_bucket": "lendbook-3013c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:920784472368:android:9be649764b752027baa0f5",
+        "android_client_info": {
+          "package_name": "com.wimu.lendbook"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "920784472368-k91lg9cmbd6fitbpf9sna8hd2mt7f3f2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOzBppPLl5Lrr49tCGjCW7ePJkGGaYoGw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "920784472368-k91lg9cmbd6fitbpf9sna8hd2mt7f3f2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
