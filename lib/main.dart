@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth_gate.dart';
-import 'screens/placeholder_screen.dart';
+import 'screens/startup_error_screen.dart';
 import 'utils/app_theme.dart';
 
 Future<void> main() async {
@@ -55,7 +55,7 @@ class LendBookApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: startupError != null
-          ? PlaceholderScreen(errorMessage: startupError)
+          ? StartupErrorScreen(message: startupError!)
           : const AuthGate(),
     );
   }

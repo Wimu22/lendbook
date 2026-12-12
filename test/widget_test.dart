@@ -1,18 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:lendbook/screens/placeholder_screen.dart';
+import 'package:lendbook/screens/startup_error_screen.dart';
 import 'package:lendbook/utils/app_theme.dart';
 import 'package:lendbook/utils/formatters.dart';
 
 void main() {
-  testWidgets('Placeholder screen shows the app name', (tester) async {
+  testWidgets('Startup error screen shows the message', (tester) async {
     // Test the screen on its own, because main() needs a real Firebase connection.
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.lightTheme, home: const PlaceholderScreen()),
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const StartupErrorScreen(message: 'Please try again.'),
+      ),
     );
 
-    expect(find.text('LendBook'), findsWidgets);
+    expect(find.text('LendBook'), findsOneWidget);
+    expect(find.text('Please try again.'), findsOneWidget);
   });
 
   test('Currency is formatted as Sri Lankan Rupees', () {

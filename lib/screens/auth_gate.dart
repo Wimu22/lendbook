@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import 'choose_username_screen.dart';
 import 'login_screen.dart';
-import 'placeholder_screen.dart';
+import 'main_shell.dart';
 
-/// Decides the first screen: the home screen if someone is logged in,
+/// Decides the first screen: the main shell if someone is logged in,
 /// otherwise the login screen. Because it watches AuthProvider, it switches
 /// automatically after login, register or logout.
 class AuthGate extends StatelessWidget {
@@ -24,7 +24,7 @@ class AuthGate extends StatelessWidget {
     }
 
     if (auth.isLoggedIn) {
-      return const PlaceholderScreen();
+      return const MainShell();
     }
     // First Google login: signed in, but no username chosen yet.
     if (auth.needsUsername) {
