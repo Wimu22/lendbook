@@ -52,6 +52,22 @@ class _LoginScreenState extends State<LoginScreen> {
     // and shows the home screen automatically.
   }
 
+  Future<void> _signInWithGoogle() async {
+    final AuthProvider auth = context.read<AuthProvider>();
+    final bool success = await auth.signInWithGoogle();
+
+    if (!mounted) {
+      return;
+    }
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.errorMessage ?? 'Google sign-in failed.')),
+      );
+    }
+    // On success AuthGate shows either the home screen or, for a first
+    // Google login, the Choose Username screen.
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -126,6 +142,28 @@ class _LoginScreenState extends State<LoginScreen> {
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
                                 : const Text('Log in'),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              const Expanded(child: Divider()),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  'or',
+                                  style: TextStyle(
+                                      color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                              const Expanded(child: Divider()),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          // Secondary action, so outlined red (section 7).
+                          OutlinedButton.icon(
+                            onPressed: isLoading ? null : _signInWithGoogle,
+                            icon: const Icon(Icons.account_circle_outlined),
+                            label: const Text('Continue with Google'),
                           ),
                         ],
                       ),

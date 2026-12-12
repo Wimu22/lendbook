@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import 'choose_username_screen.dart';
 import 'login_screen.dart';
 import 'placeholder_screen.dart';
 
@@ -24,6 +25,10 @@ class AuthGate extends StatelessWidget {
 
     if (auth.isLoggedIn) {
       return const PlaceholderScreen();
+    }
+    // First Google login: signed in, but no username chosen yet.
+    if (auth.needsUsername) {
+      return const ChooseUsernameScreen();
     }
     return const LoginScreen();
   }

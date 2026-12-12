@@ -14,6 +14,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   bool _hasCheckedLogin = false;
+  bool _needsUsername = false;
 
   UserModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
@@ -23,6 +24,10 @@ class AuthProvider extends ChangeNotifier {
   /// Kept separate from [isLoading] so the start-up spinner does not
   /// replace the login screen while the user is logging in.
   bool get hasCheckedLogin => _hasCheckedLogin;
+
+  /// True for a first-time Google user who is signed in but has not chosen
+  /// a username yet. AuthGate then shows the Choose Username screen.
+  bool get needsUsername => _needsUsername;
 
   /// The last friendly error message, or null if the last action worked.
   String? get errorMessage => _errorMessage;
@@ -52,11 +57,32 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  /// Logs out and forgets the current user.
+  /// Signs in with Google. Returns true if it worked (check [needsUsername]
+  /// afterwards); if not, the reason is in [errorMessage].
+  Future<bool> signInWithGoogle() async {
+    return _run(() async {
+      final UserModel? user = await _authService.signInWithGoogle();
+      _currentUser = user;
+      // No profile yet means this is their first Google login.
+      _needsUsername = user == null;
+    });
+  }
+
+  /// Saves the username chosen by a first-time Google user.
+  Future<bool> completeGoogleSignUp(String username) async {
+    return _run(() async {
+      _currentUser = await _authService.createGoogleUserProfile(username);
+      _needsUsername = false;
+    });
+  }
+
+  /// Logs out and forgets the current user. Also used when a first-time
+  /// Google user presses Cancel on the Choose Username screen.
   Future<bool> logout() async {
     return _run(() async {
       await _authService.logout();
       _currentUser = null;
+      _needsUsername = false;
     });
   }
 
@@ -64,6 +90,9 @@ class AuthProvider extends ChangeNotifier {
   Future<void> loadCurrentUser() async {
     await _run(() async {
       _currentUser = await _authService.getCurrentUser();
+      // Signed in to Firebase but no profile: a Google user who closed the
+      // app before choosing a username. Ask them again.
+      _needsUsername = _currentUser == null && _authService.isFirebaseSignedIn;
     });
     _hasCheckedLogin = true;
     notifyListeners();

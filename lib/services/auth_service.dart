@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_model.dart';
 import 'auth_exception.dart';
@@ -10,6 +11,10 @@ import 'auth_exception.dart';
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // google_sign_in 7.x: initialize() must be called exactly once per app run.
+  // static, so it stays true even if a second AuthService is ever created.
+  static bool _googleInitialised = false;
 
   /// Shortcut to the users collection.
   CollectionReference<Map<String, dynamic>> get _users =>
@@ -89,13 +94,93 @@ class AuthService {
     }
   }
 
+  /// Signs in with a Google account.
+  /// Returns the user if they already have a LendBook profile, or null if this
+  /// is their first Google login. In that case they are logged in to Firebase
+  /// but still need to choose a username (see [createGoogleUserProfile]).
+  Future<UserModel?> signInWithGoogle() async {
+    try {
+      await _initialiseGoogle();
+
+      // Shows Google's account picker. Throws GoogleSignInException if the
+      // user closes it or something fails.
+      final GoogleSignInAccount account =
+          await GoogleSignIn.instance.authenticate();
+
+      // The ID token proves to Firebase who the user is.
+      final String? idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw AuthException('Google sign-in failed. Please try again.');
+      }
+
+      final OAuthCredential credential =
+          GoogleAuthProvider.credential(idToken: idToken);
+      final UserCredential result = await _auth.signInWithCredential(credential);
+
+      // null here means "first Google login, no profile yet".
+      return await loadUser(result.user!.uid);
+    } catch (e) {
+      throw _toAuthException(e);
+    }
+  }
+
+  /// Saves the profile for a first-time Google user with the username they chose.
+  /// The user is already logged in to Firebase, so our security rules allow
+  /// the username check.
+  Future<UserModel> createGoogleUserProfile(String username) async {
+    try {
+      final User? firebaseUser = _auth.currentUser;
+      if (firebaseUser == null) {
+        throw AuthException('Your Google sign-in expired. Please sign in again.');
+      }
+
+      final String cleanUsername = username.trim().toLowerCase();
+      if (await isUsernameTaken(cleanUsername)) {
+        throw AuthException(
+            'The username "$cleanUsername" is already taken. Please choose another.');
+      }
+
+      final String googleName = firebaseUser.displayName ?? '';
+      final UserModel user = UserModel(
+        uid: firebaseUser.uid,
+        username: cleanUsername,
+        // Use the name from the Google account if there is one.
+        displayName: googleName.isNotEmpty ? googleName : cleanUsername,
+        email: firebaseUser.email ?? '',
+        createdAt: DateTime.now(),
+      );
+      await _users.doc(user.uid).set(user.toMap());
+      return user;
+    } catch (e) {
+      throw _toAuthException(e);
+    }
+  }
+
+  /// True if someone is logged in to Firebase, even without a LendBook profile
+  /// (a Google user who closed the app before choosing a username).
+  bool get isFirebaseSignedIn => _auth.currentUser != null;
+
   /// Logs the current user out.
   Future<void> logout() async {
     try {
       await _auth.signOut();
+      // Also sign out of Google, so next time the account picker is shown
+      // again instead of silently reusing the last Google account.
+      await _initialiseGoogle();
+      await GoogleSignIn.instance.signOut();
     } catch (e) {
       throw _toAuthException(e);
     }
+  }
+
+  /// Calls GoogleSignIn.initialize() the first time only.
+  /// No client ID is passed: on Android it is read from google-services.json.
+  Future<void> _initialiseGoogle() async {
+    if (_googleInitialised) {
+      return;
+    }
+    await GoogleSignIn.instance.initialize();
+    _googleInitialised = true;
   }
 
   /// Returns the logged-in user (e.g. when the app opens), or null if
@@ -176,8 +261,31 @@ class AuthService {
           return AuthException('Too many attempts. Please wait a moment and try again.');
         case 'operation-not-allowed':
           return AuthException('This sign-in method is not enabled.');
+        case 'account-exists-with-different-credential':
+          return AuthException(
+              'This email already has an account. Please log in with email and password.');
         default:
           return AuthException('Something went wrong. Please try again.');
+      }
+    }
+
+    // Errors from the Google account picker.
+    if (error is GoogleSignInException) {
+      switch (error.code) {
+        case GoogleSignInExceptionCode.canceled:
+          return AuthException('Google sign-in was cancelled.');
+        case GoogleSignInExceptionCode.interrupted:
+          return AuthException('Google sign-in was interrupted. Please try again.');
+        case GoogleSignInExceptionCode.uiUnavailable:
+          return AuthException('Could not open Google sign-in on this device.');
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          return AuthException('Google sign-in is not set up correctly for this app.');
+        default:
+          // The Google picker does not report "no internet" clearly,
+          // so mention the connection as the most likely cause.
+          return AuthException(
+              'Google sign-in failed. Please check your internet connection and try again.');
       }
     }
 
