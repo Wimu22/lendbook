@@ -1,8 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'providers/auth_provider.dart';
+import 'screens/auth_gate.dart';
 import 'screens/placeholder_screen.dart';
 import 'utils/app_theme.dart';
 
@@ -10,7 +13,6 @@ Future<void> main() async {
   // Required before using plugins (Firebase, Hive) before runApp.
   WidgetsFlutterBinding.ensureInitialized();
 
-  String? startupError;
   try {
     // Connect to our Firebase project (settings come from flutterfire configure).
     await Firebase.initializeApp(
@@ -19,13 +21,25 @@ Future<void> main() async {
     // Prepare Hive so the offline cash book can save data on the phone.
     await Hive.initFlutter();
   } catch (e) {
-    // Don't crash: show a friendly message instead.
+    // Don't crash: show a friendly message instead. AuthProvider is not
+    // created here because it needs Firebase to be working.
     debugPrint('Startup error: $e');
-    startupError = 'Something went wrong while starting the app. '
-        'Please close it and try again.';
+    runApp(const LendBookApp(
+      startupError: 'Something went wrong while starting the app. '
+          'Please close it and try again.',
+    ));
+    return;
   }
 
-  runApp(LendBookApp(startupError: startupError));
+  runApp(
+    // Put AuthProvider above MaterialApp so every screen (including ones
+    // opened with Navigator.push) can reach it.
+    ChangeNotifierProvider(
+      // Create the provider and immediately check for a saved login.
+      create: (_) => AuthProvider()..loadCurrentUser(),
+      child: const LendBookApp(),
+    ),
+  );
 }
 
 /// The root widget: applies the app theme and picks the first screen.
@@ -40,7 +54,9 @@ class LendBookApp extends StatelessWidget {
       title: 'LendBook',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: PlaceholderScreen(errorMessage: startupError),
+      home: startupError != null
+          ? PlaceholderScreen(errorMessage: startupError)
+          : const AuthGate(),
     );
   }
 }

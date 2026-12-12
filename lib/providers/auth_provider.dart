@@ -13,10 +13,16 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _currentUser;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _hasCheckedLogin = false;
 
   UserModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _currentUser != null;
+
+  /// False until the app has checked for a saved login when it opens.
+  /// Kept separate from [isLoading] so the start-up spinner does not
+  /// replace the login screen while the user is logging in.
+  bool get hasCheckedLogin => _hasCheckedLogin;
 
   /// The last friendly error message, or null if the last action worked.
   String? get errorMessage => _errorMessage;
@@ -59,6 +65,8 @@ class AuthProvider extends ChangeNotifier {
     await _run(() async {
       _currentUser = await _authService.getCurrentUser();
     });
+    _hasCheckedLogin = true;
+    notifyListeners();
   }
 
   /// Shared steps for every action: show loading, run the action,
