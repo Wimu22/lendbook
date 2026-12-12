@@ -1,0 +1,85 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/user_model.dart';
+import '../services/auth_exception.dart';
+import '../services/auth_service.dart';
+
+/// Holds the logged-in user and a loading flag for the screens.
+/// Screens call these methods; this class calls AuthService and then
+/// notifyListeners() so the screens rebuild.
+class AuthProvider extends ChangeNotifier {
+  final AuthService _authService = AuthService();
+
+  UserModel? _currentUser;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  UserModel? get currentUser => _currentUser;
+  bool get isLoading => _isLoading;
+  bool get isLoggedIn => _currentUser != null;
+
+  /// The last friendly error message, or null if the last action worked.
+  String? get errorMessage => _errorMessage;
+
+  /// Registers a new user. Returns true if it worked; if not, the reason is
+  /// in [errorMessage].
+  Future<bool> register({
+    required String email,
+    required String password,
+    required String username,
+    required String displayName,
+  }) async {
+    return _run(() async {
+      _currentUser = await _authService.register(
+        email: email,
+        password: password,
+        username: username,
+        displayName: displayName,
+      );
+    });
+  }
+
+  /// Logs in. Returns true if it worked; if not, the reason is in [errorMessage].
+  Future<bool> login({required String email, required String password}) async {
+    return _run(() async {
+      _currentUser = await _authService.login(email: email, password: password);
+    });
+  }
+
+  /// Logs out and forgets the current user.
+  Future<bool> logout() async {
+    return _run(() async {
+      await _authService.logout();
+      _currentUser = null;
+    });
+  }
+
+  /// Called when the app opens, to restore a login remembered by Firebase.
+  Future<void> loadCurrentUser() async {
+    await _run(() async {
+      _currentUser = await _authService.getCurrentUser();
+    });
+  }
+
+  /// Shared steps for every action: show loading, run the action,
+  /// remember a friendly error if it fails, then hide loading.
+  Future<bool> _run(Future<void> Function() action) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      await action();
+      success = true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return success;
+  }
+}

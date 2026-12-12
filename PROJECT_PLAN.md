@@ -209,7 +209,7 @@ an icon, or a text label (e.g. status chip "Pending").
 ### Day 1 – Sat 12 Dec – Setup and login
 - [x] 1.1 Project rules (CLAUDE.md), this plan, Git and GitHub
 - [x] 1.2 Connect Firebase (FlutterFire), add packages, create folder structure, initialise Firebase and Hive in main.dart, create app_theme.dart and formatters.dart (section 7)
-- [ ] 1.3 UserModel, AuthService, AuthProvider
+- [x] 1.3 UserModel, AuthService, AuthProvider
 - [ ] 1.4 Register and Login screens (email/password) with validation; save user with unique username in Firestore
 - [ ] 1.5 Google sign-in (ask for a username the first time)
 - [ ] 1.6 Main shell with bottom navigation and placeholder screens; logout
