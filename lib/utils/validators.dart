@@ -55,6 +55,32 @@ class Validators {
     return null;
   }
 
+  /// Title of a cash entry: required.
+  static String? title(String? value) {
+    if ((value ?? '').trim().isEmpty) {
+      return 'Please enter a title';
+    }
+    return null;
+  }
+
+  /// Money amount: must be a number greater than 0. Commas are allowed,
+  /// so "5,000" is read as 5000. Used for cash entries and later for loans.
+  static String? amount(String? value) {
+    final String text = (value ?? '').trim().replaceAll(',', '');
+    if (text.isEmpty) {
+      return 'Please enter an amount';
+    }
+    final double? number = double.tryParse(text);
+    // isFinite rejects words Dart also accepts as numbers: "NaN", "Infinity".
+    if (number == null || !number.isFinite) {
+      return 'Please enter a valid number';
+    }
+    if (number <= 0) {
+      return 'Amount must be greater than 0';
+    }
+    return null;
+  }
+
   /// Used on Login: only checks the field is not empty.
   static String? requiredField(String? value, String fieldName) {
     if ((value ?? '').trim().isEmpty) {

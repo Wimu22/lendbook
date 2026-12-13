@@ -219,7 +219,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 2.1 CashEntry model and CashService (Hive)
 - [x] 2.2 CashProvider (add, edit, delete, balance)
 - [x] 2.3 Cash Book screen with BalanceHeader widget and list
-- [ ] 2.4 Add/Edit entry form with validation; swipe to delete with undo
+- [x] 2.4 Add/Edit entry form with validation; swipe to delete with undo
 
 ### Day 3 – Mon 14 Dec – Loan requests
 - [ ] 3.1 Loan model and LoanService (create, load my loans)

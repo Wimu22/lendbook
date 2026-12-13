@@ -106,6 +106,17 @@ class CashProvider extends ChangeNotifier {
     });
   }
 
+  /// Puts a deleted entry back, with the same id (used by the Undo button).
+  Future<bool> restoreEntry(CashEntry entry) async {
+    return _run((String userId) async {
+      // Only the logged-in user's own entries may be restored.
+      if (entry.userId != userId) {
+        throw CashException('This entry could not be restored.');
+      }
+      await _cashService.addEntry(entry);
+    });
+  }
+
   /// Reads this user's entries from CashService into [_entries].
   /// Only sets [_errorMessage] if loading fails, so an earlier error is kept.
   /// Does not call notifyListeners(); the caller decides when to.

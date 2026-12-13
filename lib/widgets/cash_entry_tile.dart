@@ -9,8 +9,10 @@ import '../utils/formatters.dart';
 /// down arrow, so the meaning never depends on colour alone (section 7).
 class CashEntryTile extends StatelessWidget {
   final CashEntry entry;
+  // What happens when the row is tapped (the Cash Book opens the edit form).
+  final VoidCallback? onTap;
 
-  const CashEntryTile({super.key, required this.entry});
+  const CashEntryTile({super.key, required this.entry, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +26,11 @@ class CashEntryTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: ListTile(
+        onTap: onTap,
+        // Rounded like the card, so the tap ripple stays inside the corners.
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading: CircleAvatar(
           // A light tint of the same colour behind the arrow.
