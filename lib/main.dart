@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/cash_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/startup_error_screen.dart';
 import 'services/cash_service.dart';
@@ -28,19 +29,33 @@ Future<void> main() async {
     // Don't crash: show a friendly message instead. AuthProvider is not
     // created here because it needs Firebase to be working.
     debugPrint('Startup error: $e');
-    runApp(const LendBookApp(
-      startupError: 'Something went wrong while starting the app. '
-          'Please close it and try again.',
-    ));
+    runApp(
+      const LendBookApp(
+        startupError:
+            'Something went wrong while starting the app. '
+            'Please close it and try again.',
+      ),
+    );
     return;
   }
 
   runApp(
-    // Put AuthProvider above MaterialApp so every screen (including ones
-    // opened with Navigator.push) can reach it.
-    ChangeNotifierProvider(
-      // Create the provider and immediately check for a saved login.
-      create: (_) => AuthProvider()..loadCurrentUser(),
+    // Put the providers above MaterialApp so every screen (including ones
+    // opened with Navigator.push) can reach them.
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          // Create the provider and immediately check for a saved login.
+          create: (_) => AuthProvider()..loadCurrentUser(),
+        ),
+        // CashProvider depends on AuthProvider: every time the login
+        // changes, update() runs and tells CashProvider who is logged in,
+        // so each user only sees their own cash book.
+        ChangeNotifierProxyProvider<AuthProvider, CashProvider>(
+          create: (_) => CashProvider(),
+          update: (_, auth, cash) => cash!..setUser(auth.currentUser?.uid),
+        ),
+      ],
       child: const LendBookApp(),
     ),
   );
