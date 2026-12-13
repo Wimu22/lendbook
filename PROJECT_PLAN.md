@@ -106,7 +106,8 @@ New Loan Request and Loan Detail open on top of it.
 ### Hive (offline, on the phone)
 
 Box **cash_entries**, each entry saved as a Map:
-- id, title, amount, type (`income` | `expense`), date, note
+- id, userId, title, amount, type (`income` | `expense`), date, note
+- userId = the owner's uid, so users sharing one phone only see their own entries
 
 Balance = total income − total expenses.
 
@@ -215,7 +216,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 1.6 Main shell with bottom navigation and placeholder screens; logout
 
 ### Day 2 – Sun 13 Dec – Cash book (offline)
-- [ ] 2.1 CashEntry model and CashService (Hive)
+- [x] 2.1 CashEntry model and CashService (Hive)
 - [ ] 2.2 CashProvider (add, edit, delete, balance)
 - [ ] 2.3 Cash Book screen with BalanceHeader widget and list
 - [ ] 2.4 Add/Edit entry form with validation; swipe to delete with undo

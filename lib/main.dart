@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/startup_error_screen.dart';
+import 'services/cash_service.dart';
 import 'utils/app_theme.dart';
 
 Future<void> main() async {
@@ -20,6 +21,9 @@ Future<void> main() async {
     );
     // Prepare Hive so the offline cash book can save data on the phone.
     await Hive.initFlutter();
+    // Open the cash book box once here, so it is ready before any screen
+    // needs it (Hive.box() only works on a box that is already open).
+    await CashService.openBox();
   } catch (e) {
     // Don't crash: show a friendly message instead. AuthProvider is not
     // created here because it needs Firebase to be working.
