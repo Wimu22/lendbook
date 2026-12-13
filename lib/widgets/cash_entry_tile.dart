@@ -1,0 +1,50 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/cash_entry.dart';
+import '../utils/app_theme.dart';
+import '../utils/formatters.dart';
+
+/// One row in the Cash Book list: arrow icon, title, date and amount.
+/// Income is green with "+" and an up arrow; expense is red with "−" and a
+/// down arrow, so the meaning never depends on colour alone (section 7).
+class CashEntryTile extends StatelessWidget {
+  final CashEntry entry;
+
+  const CashEntryTile({super.key, required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    final bool isIncome = entry.isIncome;
+    final Color color = isIncome ? AppTheme.income : AppTheme.expense;
+    final IconData icon = isIncome ? Icons.arrow_upward : Icons.arrow_downward;
+    final String sign = isIncome ? '+' : '−';
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: CircleAvatar(
+          // A light tint of the same colour behind the arrow.
+          backgroundColor: color.withValues(alpha: 0.12),
+          child: Icon(icon, color: color),
+        ),
+        title: Text(
+          entry.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium,
+        ),
+        subtitle: Text(Formatters.date(entry.date)),
+        trailing: Text(
+          '$sign ${Formatters.currency(entry.amount)}',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}

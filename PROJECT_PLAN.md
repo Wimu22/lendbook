@@ -218,7 +218,7 @@ an icon, or a text label (e.g. status chip "Pending").
 ### Day 2 – Sun 13 Dec – Cash book (offline)
 - [x] 2.1 CashEntry model and CashService (Hive)
 - [x] 2.2 CashProvider (add, edit, delete, balance)
-- [ ] 2.3 Cash Book screen with BalanceHeader widget and list
+- [x] 2.3 Cash Book screen with BalanceHeader widget and list
 - [ ] 2.4 Add/Edit entry form with validation; swipe to delete with undo
 
 ### Day 3 – Mon 14 Dec – Loan requests
