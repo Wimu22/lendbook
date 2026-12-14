@@ -222,7 +222,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 2.4 Add/Edit entry form with validation; swipe to delete with undo
 
 ### Day 3 – Mon 14 Dec – Loan requests
-- [ ] 3.1 Loan model and LoanService (create, load my loans)
+- [x] 3.1 Loan model and LoanService (create, load my loans)
 - [ ] 3.2 LoanProvider
 - [ ] 3.3 New Loan Request screen (username search, amount, due date, note)
 - [ ] 3.4 Loans List screen with "I Lent" / "I Borrowed" tabs and search
