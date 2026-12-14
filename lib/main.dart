@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cash_provider.dart';
+import 'providers/loan_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/startup_error_screen.dart';
 import 'services/cash_service.dart';
@@ -54,6 +55,12 @@ Future<void> main() async {
         ChangeNotifierProxyProvider<AuthProvider, CashProvider>(
           create: (_) => CashProvider(),
           update: (_, auth, cash) => cash!..setUser(auth.currentUser?.uid),
+        ),
+        // LoanProvider works the same way, but gets the whole user because
+        // a new loan request also saves the borrower's username.
+        ChangeNotifierProxyProvider<AuthProvider, LoanProvider>(
+          create: (_) => LoanProvider(),
+          update: (_, auth, loans) => loans!..setUser(auth.currentUser),
         ),
       ],
       child: const LendBookApp(),
