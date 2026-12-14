@@ -117,7 +117,7 @@ class LoanProvider extends ChangeNotifier {
     try {
       found = await _loanService.findUserByUsername(cleanUsername);
       if (found == null) {
-        _errorMessage = 'No user found with the username "$cleanUsername".';
+        _errorMessage = 'User not found. Check the username and try again.';
       }
     } on LoanException catch (e) {
       _errorMessage = e.message;

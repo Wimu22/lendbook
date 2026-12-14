@@ -81,6 +81,21 @@ class Validators {
     return null;
   }
 
+  /// Due date of a loan: required and must be in the future.
+  /// Only the day matters, so "today" is not allowed but "tomorrow" is.
+  static String? dueDate(DateTime? value) {
+    if (value == null) {
+      return 'Please choose a due date';
+    }
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime day = DateTime(value.year, value.month, value.day);
+    if (!day.isAfter(today)) {
+      return 'Due date must be in the future';
+    }
+    return null;
+  }
+
   /// Used on Login: only checks the field is not empty.
   static String? requiredField(String? value, String fieldName) {
     if ((value ?? '').trim().isEmpty) {

@@ -224,7 +224,7 @@ an icon, or a text label (e.g. status chip "Pending").
 ### Day 3 – Mon 14 Dec – Loan requests
 - [x] 3.1 Loan model and LoanService (create, load my loans)
 - [x] 3.2 LoanProvider
-- [ ] 3.3 New Loan Request screen (username search, amount, due date, note)
+- [x] 3.3 New Loan Request screen (username search, amount, due date, note)
 - [ ] 3.4 Loans List screen with "I Lent" / "I Borrowed" tabs and search
 - [ ] 3.5 Firestore security rules (firestore.rules file)
 
