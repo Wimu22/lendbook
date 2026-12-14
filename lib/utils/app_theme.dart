@@ -132,6 +132,14 @@ class AppTheme {
         }),
       ),
 
+      // Tabs sit inside the red app bar, so they need white text (section 7).
+      tabBarTheme: const TabBarThemeData(
+        labelColor: Colors.white,
+        unselectedLabelColor: Colors.white70,
+        indicatorColor: Colors.white,
+        dividerColor: Colors.transparent,
+      ),
+
       chipTheme: const ChipThemeData(
         backgroundColor: primaryLight,
       ),

@@ -21,6 +21,7 @@ class LoanProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isBusy = false;
   String? _errorMessage;
+  String? _loadErrorMessage;
 
   /// All my loans, newest first (LoanService sorts them).
   List<Loan> get loans => _loans;
@@ -42,8 +43,14 @@ class LoanProvider extends ChangeNotifier {
   /// (disable the buttons so the user can't tap twice).
   bool get isBusy => _isBusy;
 
-  /// The last friendly error message, or null if the last action worked.
+  /// The last friendly error message from searchUser or createLoanRequest,
+  /// or null if the last action worked.
   String? get errorMessage => _errorMessage;
+
+  /// Why the loan list could not be loaded, or null if it loaded fine.
+  /// Kept apart from [errorMessage], so a failed user search on the New
+  /// Loan Request screen does not show up as an error on the Loans list.
+  String? get loadErrorMessage => _loadErrorMessage;
 
   /// Called by main.dart every time the login changes.
   /// When a different user logs in (or someone logs out), the old user's
@@ -55,6 +62,7 @@ class LoanProvider extends ChangeNotifier {
     _isLoading = false;
     _isBusy = false;
     _errorMessage = null;
+    _loadErrorMessage = null;
     // No notifyListeners() and no loading here: this runs while Flutter is
     // building, and notifying during a build causes an error. The Loans
     // screen calls loadMyLoans() when it opens.
@@ -67,7 +75,7 @@ class LoanProvider extends ChangeNotifier {
     if (user == null) return;
 
     _isLoading = true;
-    _errorMessage = null;
+    _loadErrorMessage = null;
     notifyListeners();
 
     try {
@@ -77,9 +85,9 @@ class LoanProvider extends ChangeNotifier {
       if (_user?.uid != user.uid) return;
       _loans = loaded;
     } on LoanException catch (e) {
-      _errorMessage = e.message;
+      _loadErrorMessage = e.message;
     } catch (e) {
-      _errorMessage = 'Something went wrong. Please try again.';
+      _loadErrorMessage = 'Something went wrong. Please try again.';
     }
 
     _isLoading = false;
