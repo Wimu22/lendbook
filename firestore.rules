@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// LendBook Firestore security rules (PROJECT_PLAN.md section 9).
+// Paste into: Firebase Console > Firestore Database > Rules > Publish.
+//
+// Anything not allowed below is denied, so a collection we forget to
+// mention is locked by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helper functions ----------
+
+    // True if the person making the request is logged in.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // The logged-in user's uid (only use after isSignedIn()).
+    function myUid() {
+      return request.auth.uid;
+    }
+
+    // ---------- users/{userId} ----------
+    match /users/{userId} {
+      // Any logged-in user can read profiles. Needed for:
+      //  - Register: "is this username already taken?"
+      //  - New Loan Request: find the lender by username.
+      // This also allows the app's query: users where username == "...".
+      allow read: if isSignedIn();
+
+      // You can only create or change YOUR OWN profile, and the uid saved
+      // inside it must match the document id (no fake uid).
+      allow create, update: if isSignedIn()
+        && myUid() == userId
+        && request.resource.data.uid == userId;
+
+      // Profiles are never deleted from the app.
+      allow delete: if false;
+    }
+
+    // ---------- loans/{loanId} ----------
+    match /loans/{loanId} {
+      // Only the borrower and the lender can see a loan.
+      // This also allows the app's query: loans where participants
+      // array-contains my uid, because every result is guaranteed to
+      // contain my uid.
+      allow read: if isSignedIn()
+        && myUid() in resource.data.participants;
+
+      // Only the borrower creates a loan request, for themselves:
+      //  - I am the borrower, and the lender is someone else
+      //  - participants is exactly [borrowerId, lenderId]
+      //  - a new request starts as "pending" with nothing paid yet
+      //  - the amount is a number greater than 0
+      allow create: if isSignedIn()
+        && request.resource.data.borrowerId == myUid()
+        && request.resource.data.lenderId != myUid()
+        && request.resource.data.participants
+             == [myUid(), request.resource.data.lenderId]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.paidAmount == 0
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
+
+      // Only the two people in the loan can update it, and only the
+      // "status" and "paidAmount" fields may change. Who borrowed, who lent,
+      // the amount and the due date can never be edited afterwards.
+      allow update: if isSignedIn()
+        && myUid() in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'paidAmount']);
+
+      // Only the borrower can cancel (delete) their request,
+      // and only while the lender has not answered it yet.
+      allow delete: if isSignedIn()
+        && resource.data.borrowerId == myUid()
+        && resource.data.status == 'pending';
+
+      // ---------- loans/{loanId}/payments/{paymentId} ----------
+      match /payments/{paymentId} {
+        // Only the borrower and lender of the parent loan can read and
+        // write its payments. We look up the parent loan document to
+        // find its participants.
+        allow read, write: if isSignedIn()
+          && myUid() in get(/databases/$(database)/documents/loans/$(loanId)).data.participants;
+      }
+    }
+
+    // ---------- notifications/{notificationId} ----------
+    match /notifications/{notificationId} {
+      // You can only read notifications sent TO you.
+      // This also allows the query: notifications where toUserId == my uid.
+      allow read: if isSignedIn()
+        && resource.data.toUserId == myUid();
+
+      // Any logged-in user can send a notification, but only in their own
+      // name (fromUserId must be them), so nobody can fake the sender.
+      allow create: if isSignedIn()
+        && request.resource.data.fromUserId == myUid();
+
+      // You can only update your own notifications, and only to mark them
+      // as read; the message and sender cannot be changed.
+      allow update: if isSignedIn()
+        && resource.data.toUserId == myUid()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['isRead']);
+
+      // Notifications are never deleted from the app.
+      allow delete: if false;
+    }
+  }
+}
