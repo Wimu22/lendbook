@@ -39,18 +39,32 @@ class LoanProvider extends ChangeNotifier {
   /// True while the loan list is being loaded (show a loading indicator).
   bool get isLoading => _isLoading;
 
-  /// True while searching for a user or sending a request
-  /// (disable the buttons so the user can't tap twice).
+  /// True while searching for a user, sending a request, or accepting /
+  /// rejecting / cancelling a loan (disable the buttons so the user can't
+  /// tap twice).
   bool get isBusy => _isBusy;
 
-  /// The last friendly error message from searchUser or createLoanRequest,
-  /// or null if the last action worked.
+  /// The last friendly error message from searchUser, createLoanRequest,
+  /// updateStatus or deleteLoan, or null if the last action worked.
   String? get errorMessage => _errorMessage;
 
   /// Why the loan list could not be loaded, or null if it loaded fine.
   /// Kept apart from [errorMessage], so a failed user search on the New
   /// Loan Request screen does not show up as an error on the Loans list.
   String? get loadErrorMessage => _loadErrorMessage;
+
+  /// Finds a loan in my list by its id, or null if it is not there
+  /// (e.g. it was cancelled). The Loan Detail screen uses this so it always
+  /// shows the newest copy of the loan.
+  Loan? loanById(String loanId) {
+    for (final Loan loan in _loans) {
+      if (loan.id == loanId) return loan;
+    }
+    return null;
+  }
+
+  /// True if I am the lender of [loan], false if I am the borrower.
+  bool isLender(Loan loan) => loan.lenderId == _user?.uid;
 
   /// Called by main.dart every time the login changes.
   /// When a different user logs in (or someone logs out), the old user's
@@ -181,5 +195,121 @@ class LoanProvider extends ChangeNotifier {
     _isBusy = false;
     notifyListeners();
     return success;
+  }
+
+  /// The lender answers a pending request: [newStatus] is Loan.accepted or
+  /// Loan.rejected. Returns true if it worked; if not, the reason is in
+  /// [errorMessage]. (Marking as paid is a different rule and comes later.)
+  Future<bool> updateStatus(Loan loan, String newStatus) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the lender can accept or reject. The security rules
+    // let both users change the status, so the app must check this itself.
+    if (loan.lenderId != me.uid) {
+      _errorMessage = 'Only the lender can accept or reject this request.';
+      notifyListeners();
+      return false;
+    }
+    if (newStatus != Loan.accepted && newStatus != Loan.rejected) {
+      _errorMessage = 'This action is not allowed.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // Check the latest copy first: the borrower may have cancelled it,
+      // or it may already be answered on another phone.
+      _errorMessage = await _checkStillPending(loan.id);
+      if (_errorMessage == null) {
+        await _loanService.updateStatus(loan.id, newStatus);
+        // Show the new status at once, even before the reload below.
+        _replaceLoan(
+          Loan.fromMap(loan.id, {...loan.toMap(), 'status': newStatus}),
+        );
+        success = true;
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    // Read the loans again from Firestore so this loan and the Loans list
+    // show exactly what is saved.
+    await loadMyLoans();
+    return success;
+  }
+
+  /// The borrower cancels their own pending request, which deletes it.
+  /// Returns true if it worked; if not, the reason is in [errorMessage].
+  Future<bool> deleteLoan(Loan loan) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the borrower can cancel, and only while pending.
+    if (loan.borrowerId != me.uid) {
+      _errorMessage = 'Only the borrower can cancel this request.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // The lender may have accepted it a moment ago; then it can't be
+      // cancelled any more.
+      _errorMessage = await _checkStillPending(loan.id);
+      if (_errorMessage == null) {
+        await _loanService.deleteLoan(loan.id);
+        _loans = _loans.where((Loan l) => l.id != loan.id).toList();
+        success = true;
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    await loadMyLoans();
+    return success;
+  }
+
+  /// Reads the loan again and returns an error message if it is no longer
+  /// a pending request, or null if it is still pending.
+  Future<String?> _checkStillPending(String loanId) async {
+    final Loan? latest = await _loanService.getLoan(loanId);
+    if (latest == null) {
+      return 'This loan request no longer exists.';
+    }
+    if (latest.status != Loan.pending) {
+      return 'This request has already been answered.';
+    }
+    return null;
+  }
+
+  /// Puts [updated] in place of the loan with the same id in my list.
+  void _replaceLoan(Loan updated) {
+    _loans = _loans.map((Loan l) => l.id == updated.id ? updated : l).toList();
   }
 }

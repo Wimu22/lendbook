@@ -32,7 +32,10 @@ class LoanService {
       }
       return UserModel.fromMap(result.docs.first.data());
     } catch (e) {
-      throw _toLoanException(e, 'Could not search for the user. Please try again.');
+      throw _toLoanException(
+        e,
+        'Could not search for the user. Please try again.',
+      );
     }
   }
 
@@ -66,13 +69,17 @@ class LoanService {
         createdAt: DateTime.now(),
       );
 
-      final DocumentReference<Map<String, dynamic>> doc =
-          await _loans.add(loan.toMap());
+      final DocumentReference<Map<String, dynamic>> doc = await _loans.add(
+        loan.toMap(),
+      );
 
       // Return the same loan, now with its real id.
       return Loan.fromMap(doc.id, loan.toMap());
     } catch (e) {
-      throw _toLoanException(e, 'Could not send the loan request. Please try again.');
+      throw _toLoanException(
+        e,
+        'Could not send the loan request. Please try again.',
+      );
     }
   }
 
@@ -81,8 +88,9 @@ class LoanService {
     try {
       // No orderBy here: array-contains + orderBy would need a composite
       // index in Firestore. Sorting a few loans in Dart is just as easy.
-      final QuerySnapshot<Map<String, dynamic>> result =
-          await _loans.where('participants', arrayContains: uid).get();
+      final QuerySnapshot<Map<String, dynamic>> result = await _loans
+          .where('participants', arrayContains: uid)
+          .get();
 
       final List<Loan> loans = [];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
@@ -93,6 +101,46 @@ class LoanService {
       return loans;
     } catch (e) {
       throw _toLoanException(e, 'Could not load your loans. Please try again.');
+    }
+  }
+
+  /// Reads one loan again from Firestore, to get its latest status.
+  /// Returns null if the loan no longer exists (e.g. it was cancelled).
+  Future<Loan?> getLoan(String loanId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await _loans
+          .doc(loanId)
+          .get();
+      final Map<String, dynamic>? data = doc.data();
+      if (!doc.exists || data == null) {
+        return null;
+      }
+      return Loan.fromMap(doc.id, data);
+    } catch (e) {
+      throw _toLoanException(e, 'Could not load the loan. Please try again.');
+    }
+  }
+
+  /// Changes only the status of a loan, e.g. pending -> accepted.
+  /// Only "status" is sent, because the security rules do not allow
+  /// changing the other fields.
+  Future<void> updateStatus(String loanId, String newStatus) async {
+    try {
+      await _loans.doc(loanId).update({'status': newStatus});
+    } catch (e) {
+      throw _toLoanException(e, 'Could not update the loan. Please try again.');
+    }
+  }
+
+  /// Deletes a loan (used when the borrower cancels a pending request).
+  Future<void> deleteLoan(String loanId) async {
+    try {
+      await _loans.doc(loanId).delete();
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not cancel the request. Please try again.',
+      );
     }
   }
 
@@ -108,9 +156,14 @@ class LoanService {
       switch (error.code) {
         case 'unavailable':
           return LoanException(
-              'No internet connection. Please check your connection and try again.');
+            'No internet connection. Please check your connection and try again.',
+          );
         case 'permission-denied':
           return LoanException('You do not have permission to do this.');
+        case 'not-found':
+          // e.g. the borrower cancelled the request while the lender was
+          // looking at it.
+          return LoanException('This loan no longer exists.');
       }
     }
 
