@@ -232,7 +232,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 4.1 LoanCard custom widget with progress bar
 - [x] 4.2 Loan Detail screen: accept, reject, cancel
 - [x] 4.3 Payment model; add, confirm and delete payments; update paidAmount
-- [ ] 4.4 Mark as paid
+- [x] 4.4 Mark as paid
 
 ### Day 5 – Wed 16 Dec – Notifications and dashboard
 - [ ] 5.1 NotificationModel, NotificationService; create notifications on loan actions

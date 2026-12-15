@@ -14,7 +14,7 @@ import '../widgets/payment_tile.dart';
 /// - lender + pending: Accept / Reject
 /// - borrower + pending: Cancel request
 /// - borrower + accepted: Add payment, delete own unconfirmed payment
-/// - lender + accepted: Confirm payment
+/// - lender + accepted: Confirm payment, and Mark as Paid when fully paid
 class LoanDetailScreen extends StatefulWidget {
   // The loan that was tapped in the Loans list.
   final Loan loan;
@@ -166,6 +166,36 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     final bool ok = await provider.confirmPayment(loan, payment);
     if (!mounted) return;
     _showMessage(ok ? 'Payment confirmed.' : _errorText(provider));
+  }
+
+  /// Lender: mark the loan as paid, after asking. This closes the loan.
+  Future<void> _markAsPaid(Loan loan) async {
+    final bool? sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Mark as paid?'),
+        content: Text(
+          'This closes the loan of ${Formatters.currency(loan.amount)}. '
+          'No more payments can be added. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not yet'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Mark as Paid'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+
+    final LoanProvider provider = context.read<LoanProvider>();
+    final bool ok = await provider.markAsPaid(loan);
+    if (!mounted) return;
+    _showMessage(ok ? 'Loan marked as paid.' : _errorText(provider));
   }
 
   @override
@@ -428,6 +458,21 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
           ),
         );
       }
+    } else if (loan.status == Loan.accepted && provider.canMarkAsPaid(loan)) {
+      children.add(
+        Text(
+          'All payments are confirmed and nothing is left to pay.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
+      children.add(const SizedBox(height: 12));
+      children.add(
+        FilledButton.icon(
+          onPressed: busy ? null : () => _markAsPaid(loan),
+          icon: const Icon(Icons.verified_outlined),
+          label: const Text('Mark as Paid'),
+        ),
+      );
     } else if (loan.status == Loan.accepted) {
       children.add(
         Text(
@@ -435,8 +480,15 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
           style: theme.textTheme.bodyMedium,
         ),
       );
+    } else if (loan.status == Loan.paid) {
+      // Same message for both users; no buttons, the loan is closed.
+      children.add(
+        Text(
+          'This loan is fully paid and closed.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
     }
-    // "Mark as paid" comes in task 4.4.
 
     if (busy) {
       children.add(

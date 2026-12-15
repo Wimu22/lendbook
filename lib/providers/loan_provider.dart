@@ -98,6 +98,21 @@ class LoanProvider extends ChangeNotifier {
     return _leftToAdd(loan, paymentsFor(loan.id));
   }
 
+  /// True when I (the lender) may mark [loan] as paid (section 6):
+  /// it is accepted, nothing is left to pay, and every payment is confirmed.
+  /// The payments must be loaded, otherwise we can't know they are all
+  /// confirmed.
+  bool canMarkAsPaid(Loan loan) {
+    final bool paymentsLoaded =
+        _paymentsLoanId == loan.id &&
+        !_isLoadingPayments &&
+        _paymentsErrorMessage == null;
+    return isLender(loan) &&
+        loan.status == Loan.accepted &&
+        paymentsLoaded &&
+        _isPaidInFull(loan, paymentsFor(loan.id));
+  }
+
   /// Called by main.dart every time the login changes.
   /// When a different user logs in (or someone logs out), the old user's
   /// loans are thrown away so nobody sees another person's loans.
@@ -329,6 +344,70 @@ class LoanProvider extends ChangeNotifier {
 
     await loadMyLoans();
     return success;
+  }
+
+  /// The lender closes a fully paid loan: status accepted -> paid.
+  /// Returns true if it worked; if not, the reason is in [errorMessage].
+  Future<bool> markAsPaid(Loan loan) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the lender can mark a loan as paid.
+    if (loan.lenderId != me.uid) {
+      _errorMessage = 'Only the lender can mark this loan as paid.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // Check the latest loan and payments, not our copies: the borrower
+      // may have added a new payment a moment ago.
+      final Loan? latest = await _loanService.getLoan(loan.id);
+      if (latest == null) {
+        _errorMessage = 'This loan no longer exists.';
+      } else if (latest.status != Loan.accepted) {
+        _errorMessage = 'Only an accepted loan can be marked as paid.';
+      } else {
+        final List<Payment> payments = await _loanService.getPayments(loan.id);
+        if (!_isPaidInFull(latest, payments)) {
+          _errorMessage =
+              'The loan can be marked as paid only when the '
+              'remaining amount is Rs. 0.00 and all payments are confirmed.';
+        } else {
+          await _loanService.updateStatus(loan.id, Loan.paid);
+          // Show the new status at once, even before the reload below.
+          _replaceLoan(
+            Loan.fromMap(loan.id, {...latest.toMap(), 'status': Loan.paid}),
+          );
+          success = true;
+        }
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    await _refreshAfterPaymentChange(loan.id);
+    return success;
+  }
+
+  /// True when the remaining amount is 0 and no payment is waiting for
+  /// confirmation. Rounded to cents to avoid tiny decimal errors.
+  bool _isPaidInFull(Loan loan, List<Payment> payments) {
+    final bool allConfirmed = payments.every((Payment p) => p.confirmed);
+    return allConfirmed && _roundMoney(loan.remainingAmount) <= 0;
   }
 
   /// Reads the loan again and returns an error message if it is no longer

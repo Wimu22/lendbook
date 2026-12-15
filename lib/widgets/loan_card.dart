@@ -28,8 +28,11 @@ class LoanCard extends StatelessWidget {
   });
 
   /// True when the whole amount has been paid back.
+  /// Compared in whole cents, because adding doubles can give e.g.
+  /// 9999.999999 instead of 10000.
   bool get _isFullyPaid =>
-      loan.status == Loan.paid || loan.paidAmount >= loan.amount;
+      loan.status == Loan.paid ||
+      (loan.paidAmount * 100).round() >= (loan.amount * 100).round();
 
   /// True when the due date is before today and the loan is still open.
   /// Rejected loans are left out: nobody owes anything on them.
@@ -46,6 +49,8 @@ class LoanCard extends StatelessWidget {
 
   /// How much of the loan is paid, from 0.0 (nothing) to 1.0 (all).
   double get _progress {
+    // A paid loan always shows a full bar.
+    if (loan.status == Loan.paid) return 1;
     // Avoid dividing by zero for a badly saved loan with amount 0.
     if (loan.amount <= 0) return 0;
     final double value = loan.paidAmount / loan.amount;
@@ -56,8 +61,9 @@ class LoanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color progressColor =
-        _isFullyPaid ? AppTheme.income : theme.colorScheme.primary;
+    final Color progressColor = _isFullyPaid
+        ? AppTheme.income
+        : theme.colorScheme.primary;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -133,8 +139,9 @@ class LoanCard extends StatelessWidget {
     final bool overdue = _isOverdue;
     // Amber for overdue, with an icon and the word "Overdue", so the
     // meaning does not depend on colour alone (section 7).
-    final Color color =
-        overdue ? AppTheme.pending : theme.colorScheme.onSurfaceVariant;
+    final Color color = overdue
+        ? AppTheme.pending
+        : theme.colorScheme.onSurfaceVariant;
 
     return Row(
       children: [
