@@ -3,10 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/loan.dart';
 import '../providers/loan_provider.dart';
-import '../utils/app_theme.dart';
-import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/loan_status_chip.dart';
+import '../widgets/loan_card.dart';
+import 'loan_detail_screen.dart';
 import 'new_loan_request_screen.dart';
 
 /// Loans tab with two inner tabs: "I Lent" (people who owe me) and
@@ -176,7 +175,7 @@ class _LoansScreenState extends State<LoansScreen> {
               padding: const EdgeInsets.only(bottom: 88),
               itemCount: loans.length,
               itemBuilder: (context, index) =>
-                  _buildLoanTile(loans[index], iLent),
+                  _buildLoanCard(loans[index], iLent),
             ),
     );
   }
@@ -212,49 +211,21 @@ class _LoansScreenState extends State<LoansScreen> {
     );
   }
 
-  /// One loan row: the other person, due date, status chip and amount.
-  /// Kept simple on purpose; task 4.1 replaces it with the LoanCard widget.
-  Widget _buildLoanTile(Loan loan, bool iLent) {
-    final ThemeData theme = Theme.of(context);
+  /// One loan as a LoanCard. Tapping it opens the Loan Detail screen.
+  Widget _buildLoanCard(Loan loan, bool iLent) {
     // In "I Lent" the other person is the borrower; in "I Borrowed" the lender.
     final String otherUsername =
         iLent ? loan.borrowerUsername : loan.lenderUsername;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: ListTile(
-        // Loan Detail comes in Day 4; tapping does nothing for now.
-        onTap: () {},
-        // Rounded like the card, so the tap ripple stays inside the corners.
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: const CircleAvatar(
-          backgroundColor: AppTheme.primaryLight,
-          child: Icon(Icons.person_outline, color: AppTheme.primary),
-        ),
-        title: Text(
-          '@$otherUsername',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Due ${Formatters.date(loan.dueDate)}'),
-            const SizedBox(height: 6),
-            LoanStatusChip(status: loan.status),
-          ],
-        ),
-        trailing: Text(
-          Formatters.currency(loan.amount),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+    return LoanCard(
+      loan: loan,
+      otherUsername: otherUsername,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => LoanDetailScreen(loan: loan)),
+        );
+      },
     );
   }
 }
