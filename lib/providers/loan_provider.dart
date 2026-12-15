@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/loan.dart';
+import '../models/payment.dart';
 import '../models/user_model.dart';
 import '../services/loan_exception.dart';
 import '../services/loan_service.dart';
+import '../utils/formatters.dart';
 
 /// Holds the logged-in user's loans (both lent and borrowed) and the
 /// loading / error state for the loan screens.
@@ -23,6 +25,13 @@ class LoanProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _loadErrorMessage;
 
+  // Payments of the loan that is open on the Loan Detail screen.
+  // [_paymentsLoanId] says which loan they belong to.
+  List<Payment> _payments = [];
+  String? _paymentsLoanId;
+  bool _isLoadingPayments = false;
+  String? _paymentsErrorMessage;
+
   /// All my loans, newest first (LoanService sorts them).
   List<Loan> get loans => _loans;
 
@@ -39,13 +48,13 @@ class LoanProvider extends ChangeNotifier {
   /// True while the loan list is being loaded (show a loading indicator).
   bool get isLoading => _isLoading;
 
-  /// True while searching for a user, sending a request, or accepting /
-  /// rejecting / cancelling a loan (disable the buttons so the user can't
-  /// tap twice).
+  /// True while searching for a user, sending a request, answering /
+  /// cancelling a loan, or adding / confirming / deleting a payment
+  /// (disable the buttons so the user can't tap twice).
   bool get isBusy => _isBusy;
 
-  /// The last friendly error message from searchUser, createLoanRequest,
-  /// updateStatus or deleteLoan, or null if the last action worked.
+  /// The last friendly error message from an action (search, request,
+  /// accept / reject / cancel, payments), or null if the last action worked.
   String? get errorMessage => _errorMessage;
 
   /// Why the loan list could not be loaded, or null if it loaded fine.
@@ -66,6 +75,29 @@ class LoanProvider extends ChangeNotifier {
   /// True if I am the lender of [loan], false if I am the borrower.
   bool isLender(Loan loan) => loan.lenderId == _user?.uid;
 
+  /// The payments of [loanId], newest first. Empty if they are not loaded
+  /// (so a different loan's payments are never shown by mistake).
+  List<Payment> paymentsFor(String loanId) {
+    return _paymentsLoanId == loanId ? _payments : [];
+  }
+
+  /// True while the payments of the open loan are being loaded.
+  bool get isLoadingPayments => _isLoadingPayments;
+
+  /// Why the payments could not be loaded, or null if they loaded fine.
+  String? get paymentsErrorMessage => _paymentsErrorMessage;
+
+  /// Total of the payments the lender has NOT confirmed yet.
+  double unconfirmedTotal(String loanId) {
+    return _sumUnconfirmed(paymentsFor(loanId));
+  }
+
+  /// How much the borrower can still add as new payments:
+  /// amount - paidAmount (confirmed) - payments waiting for confirmation.
+  double amountLeftToAdd(Loan loan) {
+    return _leftToAdd(loan, paymentsFor(loan.id));
+  }
+
   /// Called by main.dart every time the login changes.
   /// When a different user logs in (or someone logs out), the old user's
   /// loans are thrown away so nobody sees another person's loans.
@@ -77,6 +109,10 @@ class LoanProvider extends ChangeNotifier {
     _isBusy = false;
     _errorMessage = null;
     _loadErrorMessage = null;
+    _payments = [];
+    _paymentsLoanId = null;
+    _isLoadingPayments = false;
+    _paymentsErrorMessage = null;
     // No notifyListeners() and no loading here: this runs while Flutter is
     // building, and notifying during a build causes an error. The Loans
     // screen calls loadMyLoans() when it opens.
@@ -312,4 +348,222 @@ class LoanProvider extends ChangeNotifier {
   void _replaceLoan(Loan updated) {
     _loans = _loans.map((Loan l) => l.id == updated.id ? updated : l).toList();
   }
+  // ---------- Payments ----------
+
+  /// Loads the payments of one loan, e.g. when Loan Detail opens.
+  Future<void> loadPayments(String loanId) async {
+    // A different loan than before: forget the old loan's payments first.
+    if (_paymentsLoanId != loanId) {
+      _payments = [];
+      _paymentsLoanId = loanId;
+    }
+    _isLoadingPayments = true;
+    _paymentsErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final List<Payment> loaded = await _loanService.getPayments(loanId);
+      // The user may have opened another loan while we were waiting.
+      if (_paymentsLoanId == loanId) {
+        _payments = loaded;
+      }
+    } on LoanException catch (e) {
+      _paymentsErrorMessage = e.message;
+    } catch (e) {
+      _paymentsErrorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isLoadingPayments = false;
+    notifyListeners();
+  }
+
+  /// The borrower records a payment they made outside the app. It is saved
+  /// with confirmed = false. Returns true if it worked; if not, the reason
+  /// is in [errorMessage].
+  Future<bool> addPayment(Loan loan, double amount, DateTime date) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the borrower adds payments.
+    if (loan.borrowerId != me.uid) {
+      _errorMessage = 'Only the borrower can add a payment.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // Use the latest loan and payments from Firestore, not our copies:
+      // the lender may have confirmed a payment in the meantime.
+      final Loan? latest = await _loanService.getLoan(loan.id);
+      if (latest == null) {
+        _errorMessage = 'This loan no longer exists.';
+      } else if (latest.status != Loan.accepted) {
+        _errorMessage = 'Payments can only be added to an accepted loan.';
+      } else {
+        final List<Payment> payments = await _loanService.getPayments(loan.id);
+        final double left = _leftToAdd(latest, payments);
+        if (_roundMoney(amount) > left) {
+          _errorMessage =
+              'The amount is more than what is left to pay '
+              '(${Formatters.currency(left)}).';
+        } else {
+          await _loanService.addPayment(loan.id, amount, date);
+          success = true;
+        }
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    await _refreshAfterPaymentChange(loan.id);
+    return success;
+  }
+
+  /// The borrower deletes one of their payments that is not confirmed yet.
+  Future<bool> deletePayment(Loan loan, Payment payment) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    if (loan.borrowerId != me.uid) {
+      _errorMessage = 'Only the borrower can delete a payment.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // The lender may have confirmed it a moment ago. A confirmed payment
+      // is already counted in paidAmount, so it must not be deleted.
+      final Payment? latest = await _loanService.getPayment(
+        loan.id,
+        payment.id,
+      );
+      if (latest == null) {
+        _errorMessage = 'This payment was already deleted.';
+      } else if (latest.confirmed) {
+        _errorMessage = 'This payment is confirmed and cannot be deleted.';
+      } else {
+        await _loanService.deletePayment(loan.id, payment.id);
+        success = true;
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    await _refreshAfterPaymentChange(loan.id);
+    return success;
+  }
+
+  /// The lender confirms they received a payment. This marks it confirmed
+  /// and adds its amount to the loan's paidAmount.
+  Future<bool> confirmPayment(Loan loan, Payment payment) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the lender confirms payments.
+    if (loan.lenderId != me.uid) {
+      _errorMessage = 'Only the lender can confirm a payment.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // Read both again. This stops a payment being counted twice (e.g.
+      // the lender taps Confirm on two phones) or a deleted one counted.
+      final Payment? latestPayment = await _loanService.getPayment(
+        loan.id,
+        payment.id,
+      );
+      final Loan? latestLoan = await _loanService.getLoan(loan.id);
+
+      if (latestPayment == null) {
+        _errorMessage = 'This payment was deleted by the borrower.';
+      } else if (latestPayment.confirmed) {
+        _errorMessage = 'This payment is already confirmed.';
+      } else if (latestLoan == null) {
+        _errorMessage = 'This loan no longer exists.';
+      } else if (latestLoan.status != Loan.accepted) {
+        _errorMessage = 'Payments can only be confirmed on an accepted loan.';
+      } else if (_roundMoney(latestPayment.amount) >
+          _roundMoney(latestLoan.remainingAmount)) {
+        // Safety check: paidAmount must never go above the loan amount.
+        _errorMessage = 'This payment is more than the remaining amount.';
+      } else {
+        await _loanService.confirmPayment(loan.id, latestPayment);
+        success = true;
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
+
+    await _refreshAfterPaymentChange(loan.id);
+    return success;
+  }
+
+  /// After a payment changes, read the payments and the loans again, so the
+  /// history, paidAmount, progress bar and Loans list all show saved data.
+  Future<void> _refreshAfterPaymentChange(String loanId) async {
+    await loadPayments(loanId);
+    await loadMyLoans();
+  }
+
+  /// Sum of the payments in [payments] that are not confirmed yet.
+  double _sumUnconfirmed(List<Payment> payments) {
+    double total = 0;
+    for (final Payment p in payments) {
+      if (!p.confirmed) total += p.amount;
+    }
+    return total;
+  }
+
+  /// amount - paidAmount - unconfirmed payments, never below 0.
+  double _leftToAdd(Loan loan, List<Payment> payments) {
+    final double left = _roundMoney(
+      loan.remainingAmount - _sumUnconfirmed(payments),
+    );
+    return left < 0 ? 0 : left;
+  }
+
+  /// Rounds to whole cents. Doubles can't store some decimals exactly
+  /// (0.1 + 0.2 = 0.30000000000000004), so we round before comparing
+  /// money, otherwise "Rs. 0.30 left" could reject a Rs. 0.30 payment.
+  double _roundMoney(double value) => (value * 100).round() / 100;
 }

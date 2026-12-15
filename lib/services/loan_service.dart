@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/loan.dart';
+import '../models/payment.dart';
 import '../models/user_model.dart';
 import 'loan_exception.dart';
 
-/// Talks to the Firestore "loans" collection, and to "users" to find a
-/// lender by username.
+/// Talks to the Firestore "loans" collection (and each loan's "payments"
+/// sub-collection), and to "users" to find a lender by username.
 ///
 /// Every method throws a [LoanException] with a friendly message when
 /// something goes wrong.
@@ -140,6 +141,112 @@ class LoanService {
       throw _toLoanException(
         e,
         'Could not cancel the request. Please try again.',
+      );
+    }
+  }
+
+  // ---------- Payments: loans/{loanId}/payments ----------
+
+  /// Shortcut to one loan's payments sub-collection.
+  CollectionReference<Map<String, dynamic>> _payments(String loanId) =>
+      _loans.doc(loanId).collection('payments');
+
+  /// Returns all payments of a loan, newest first.
+  Future<List<Payment>> getPayments(String loanId) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> result = await _payments(loanId)
+          .get();
+
+      final List<Payment> payments = [];
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in result.docs) {
+        payments.add(Payment.fromMap(doc.id, doc.data()));
+      }
+      // Newest payment date first; same day -> the one added last first.
+      payments.sort((a, b) {
+        final int byDate = b.date.compareTo(a.date);
+        return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+      });
+      return payments;
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not load the payments. Please try again.',
+      );
+    }
+  }
+
+  /// Reads one payment again, to get its latest "confirmed" value.
+  /// Returns null if it no longer exists (e.g. the borrower deleted it).
+  Future<Payment?> getPayment(String loanId, String paymentId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await _payments(loanId)
+          .doc(paymentId)
+          .get();
+      final Map<String, dynamic>? data = doc.data();
+      if (!doc.exists || data == null) {
+        return null;
+      }
+      return Payment.fromMap(doc.id, data);
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not load the payment. Please try again.',
+      );
+    }
+  }
+
+  /// Saves a new, not yet confirmed payment for a loan.
+  Future<void> addPayment(String loanId, double amount, DateTime date) async {
+    try {
+      final Payment payment = Payment(
+        id: '', // Firestore creates the id in add()
+        amount: amount,
+        date: date,
+        confirmed: false,
+        createdAt: DateTime.now(),
+      );
+      await _payments(loanId).add(payment.toMap());
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not save the payment. Please try again.',
+      );
+    }
+  }
+
+  /// Deletes a payment (the borrower removes one that is not confirmed).
+  Future<void> deletePayment(String loanId, String paymentId) async {
+    try {
+      await _payments(loanId).doc(paymentId).delete();
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not delete the payment. Please try again.',
+      );
+    }
+  }
+
+  /// The lender confirms a payment: marks it confirmed AND adds its amount
+  /// to the loan's paidAmount.
+  Future<void> confirmPayment(String loanId, Payment payment) async {
+    try {
+      // A batch saves both changes together: either both happen or
+      // neither does. So paidAmount can never get out of step with the
+      // confirmed payments (e.g. if the internet drops halfway).
+      final WriteBatch batch = _firestore.batch();
+      batch.update(_payments(loanId).doc(payment.id), {'confirmed': true});
+      // FieldValue.increment asks Firestore to add to the saved value
+      // itself, instead of us sending "old value + amount". If our copy of
+      // paidAmount is out of date, the result is still correct.
+      batch.update(_loans.doc(loanId), {
+        'paidAmount': FieldValue.increment(payment.amount),
+      });
+      await batch.commit();
+    } catch (e) {
+      throw _toLoanException(
+        e,
+        'Could not confirm the payment. Please try again.',
       );
     }
   }

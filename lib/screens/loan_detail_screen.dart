@@ -2,14 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/loan.dart';
+import '../models/payment.dart';
 import '../providers/loan_provider.dart';
 import '../utils/formatters.dart';
+import '../widgets/add_payment_dialog.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/payment_tile.dart';
 
 /// Shows one loan in full, with the actions the user is allowed to do
 /// (PROJECT_PLAN.md section 6):
 /// - lender + pending: Accept / Reject
 /// - borrower + pending: Cancel request
+/// - borrower + accepted: Add payment, delete own unconfirmed payment
+/// - lender + accepted: Confirm payment
 class LoanDetailScreen extends StatefulWidget {
   // The loan that was tapped in the Loans list.
   final Loan loan;
@@ -21,6 +26,33 @@ class LoanDetailScreen extends StatefulWidget {
 }
 
 class _LoanDetailScreenState extends State<LoanDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Load the payments after the first frame (loading straight away
+    // would call notifyListeners() during a build, which is not allowed).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<LoanProvider>().loadPayments(widget.loan.id);
+    });
+  }
+
+  /// Pull to refresh: read the loan and its payments again.
+  Future<void> _refresh() async {
+    final LoanProvider provider = context.read<LoanProvider>();
+    await provider.loadMyLoans();
+    await provider.loadPayments(widget.loan.id);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The error from the provider, or a general message if there is none.
+  String _errorText(LoanProvider provider) {
+    return provider.errorMessage ?? 'Something went wrong. Please try again.';
+  }
+
   /// Lender: accept or reject the request.
   Future<void> _answer(Loan loan, String newStatus) async {
     final LoanProvider provider = context.read<LoanProvider>();
@@ -31,9 +63,8 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         ? (newStatus == Loan.accepted
               ? 'Loan request accepted.'
               : 'Loan request rejected.')
-        : provider.errorMessage ?? 'Something went wrong. Please try again.';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        : _errorText(provider);
+    _showMessage(message);
   }
 
   /// Borrower: cancel (delete) the request, after asking to confirm.
@@ -86,6 +117,57 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     }
   }
 
+  /// Borrower: open the Add payment dialog. [maxAmount] is how much is
+  /// still left to pay.
+  Future<void> _addPayment(Loan loan, double maxAmount) async {
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddPaymentDialog(loan: loan, maxAmount: maxAmount),
+    );
+    if (saved == true && mounted) {
+      _showMessage('Payment added. Waiting for the lender to confirm it.');
+    }
+  }
+
+  /// Borrower: delete one of their unconfirmed payments.
+  Future<void> _deletePayment(Loan loan, Payment payment) async {
+    final LoanProvider provider = context.read<LoanProvider>();
+    final bool ok = await provider.deletePayment(loan, payment);
+    if (!mounted) return;
+    _showMessage(ok ? 'Payment deleted.' : _errorText(provider));
+  }
+
+  /// Lender: confirm a payment, after asking. Confirming can't be undone
+  /// because it adds the amount to paidAmount.
+  Future<void> _confirmPayment(Loan loan, Payment payment) async {
+    final bool? sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm payment?'),
+        content: Text(
+          'Confirm that you received ${Formatters.currency(payment.amount)} '
+          'on ${Formatters.date(payment.date)}. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not yet'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+
+    final LoanProvider provider = context.read<LoanProvider>();
+    final bool ok = await provider.confirmPayment(loan, payment);
+    if (!mounted) return;
+    _showMessage(ok ? 'Payment confirmed.' : _errorText(provider));
+  }
+
   @override
   Widget build(BuildContext context) {
     // watch: rebuild when the provider reloads the loans after an action.
@@ -98,24 +180,38 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         ? loan.borrowerUsername
         : loan.lenderUsername;
 
+    // Only accepted (and later paid) loans can have payments.
+    final bool hasPayments =
+        loan.status == Loan.accepted || loan.status == Loan.paid;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Loan Detail')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        children: [
-          // Reuse the same card as the Loans list: amount, other person,
-          // due date, status chip and progress. No onTap: we are already
-          // on the detail screen.
-          LoanCard(loan: loan, otherUsername: otherUsername),
-          _buildInfoCard(loan, iAmLender, otherUsername),
-          _buildActions(provider, loan, iAmLender, otherUsername),
-        ],
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          children: [
+            // Reuse the same card as the Loans list: amount, other person,
+            // due date, status chip and progress. No onTap: we are already
+            // on the detail screen.
+            LoanCard(loan: loan, otherUsername: otherUsername),
+            _buildInfoCard(provider, loan, iAmLender, otherUsername),
+            _buildActions(provider, loan, iAmLender, otherUsername),
+            if (hasPayments) _buildPayments(provider, loan, iAmLender),
+          ],
+        ),
       ),
     );
   }
 
-  /// My role, the remaining amount, dates and the note.
-  Widget _buildInfoCard(Loan loan, bool iAmLender, String otherUsername) {
+  /// My role, the amounts, dates and the note.
+  Widget _buildInfoCard(
+    LoanProvider provider,
+    Loan loan,
+    bool iAmLender,
+    String otherUsername,
+  ) {
     final ThemeData theme = Theme.of(context);
 
     return Card(
@@ -136,9 +232,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               Formatters.currency(loan.amount),
             ),
             _buildInfoRow(
-              Icons.account_balance_wallet_outlined,
-              'Remaining',
-              Formatters.currency(loan.remainingAmount),
+              Icons.check_circle_outline,
+              'Paid (confirmed)',
+              Formatters.currency(loan.paidAmount),
             ),
             _buildInfoRow(
               Icons.event_outlined,
@@ -150,6 +246,8 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               'Requested on',
               Formatters.date(loan.createdAt),
             ),
+            const SizedBox(height: 8),
+            _buildRemainingBox(provider, loan),
             const Divider(height: 24),
             Text('Note', style: theme.textTheme.labelLarge),
             const SizedBox(height: 4),
@@ -163,6 +261,45 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The remaining amount, shown big so it is easy to see. Payments that
+  /// are still waiting for confirmation are shown under it, because they
+  /// are not taken off the remaining amount until the lender confirms.
+  Widget _buildRemainingBox(LoanProvider provider, Loan loan) {
+    final ThemeData theme = Theme.of(context);
+    final double waiting = provider.unconfirmedTotal(loan.id);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Remaining', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 2),
+          Text(
+            Formatters.currency(loan.remainingAmount),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (waiting > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${Formatters.currency(waiting)} waiting for confirmation',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -269,9 +406,37 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
           ),
         ),
       );
+    } else if (loan.status == Loan.accepted && !iAmLender) {
+      final double left = provider.amountLeftToAdd(loan);
+      if (left > 0) {
+        children.add(
+          FilledButton.icon(
+            // Wait for the payments to load: "left" needs them.
+            onPressed: busy || provider.isLoadingPayments
+                ? null
+                : () => _addPayment(loan, left),
+            icon: const Icon(Icons.add),
+            label: const Text('Add payment'),
+          ),
+        );
+      } else {
+        children.add(
+          Text(
+            'You have added payments for the full amount. '
+            'Waiting for @$otherUsername to confirm them.',
+            style: theme.textTheme.bodyMedium,
+          ),
+        );
+      }
+    } else if (loan.status == Loan.accepted) {
+      children.add(
+        Text(
+          'When @$otherUsername pays you, confirm the payment below.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
     }
-    // Accepted and paid loans have no buttons yet: payments come in
-    // task 4.3 and "Mark as paid" in task 4.4.
+    // "Mark as paid" comes in task 4.4.
 
     if (busy) {
       children.add(
@@ -289,6 +454,85 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
+      ),
+    );
+  }
+
+  /// The payment history card: a spinner, an error, an empty message, or
+  /// one PaymentTile per payment.
+  Widget _buildPayments(LoanProvider provider, Loan loan, bool iAmLender) {
+    final ThemeData theme = Theme.of(context);
+    final List<Payment> payments = provider.paymentsFor(loan.id);
+    final bool busy = provider.isBusy;
+
+    final Widget content;
+    if (provider.isLoadingPayments && payments.isEmpty) {
+      content = const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (provider.paymentsErrorMessage != null && payments.isEmpty) {
+      content = Text(
+        '${provider.paymentsErrorMessage}\nPull down to try again.',
+        style: theme.textTheme.bodyMedium,
+      );
+    } else if (payments.isEmpty) {
+      content = Row(
+        children: [
+          Icon(
+            Icons.receipt_long_outlined,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'No payments yet.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    } else {
+      content = Column(
+        children: [
+          for (final Payment payment in payments)
+            PaymentTile(
+              payment: payment,
+              // Only unconfirmed payments on an accepted loan get a button:
+              // Confirm for the lender, delete for the borrower.
+              onConfirm:
+                  iAmLender &&
+                      !payment.confirmed &&
+                      loan.status == Loan.accepted &&
+                      !busy
+                  ? () => _confirmPayment(loan, payment)
+                  : null,
+              onDelete:
+                  !iAmLender &&
+                      !payment.confirmed &&
+                      loan.status == Loan.accepted &&
+                      !busy
+                  ? () => _deletePayment(loan, payment)
+                  : null,
+            ),
+        ],
+      );
+    }
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Payment history', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            content,
+          ],
+        ),
       ),
     );
   }

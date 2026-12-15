@@ -81,6 +81,21 @@ class Validators {
     return null;
   }
 
+  /// Payment amount: a valid amount (see [amount]) that is not more than
+  /// [maxAmount], the part of the loan that is still left to pay.
+  static String? paymentAmount(String? value, double maxAmount) {
+    final String? basicError = amount(value);
+    if (basicError != null) {
+      return basicError;
+    }
+    final double number = double.parse(value!.trim().replaceAll(',', ''));
+    // Compare whole cents, so tiny decimal errors don't block a valid amount.
+    if ((number * 100).round() > (maxAmount * 100).round()) {
+      return 'Amount cannot be more than what is left to pay';
+    }
+    return null;
+  }
+
   /// Due date of a loan: required and must be in the future.
   /// Only the day matters, so "today" is not allowed but "tomorrow" is.
   static String? dueDate(DateTime? value) {
