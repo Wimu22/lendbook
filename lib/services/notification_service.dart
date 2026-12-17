@@ -70,6 +70,39 @@ class NotificationService {
     }
   }
 
+  /// Marks one notification as read.
+  /// Only "isRead" is sent, because the security rules do not allow
+  /// changing the other fields.
+  Future<void> markAsRead(String notificationId) async {
+    try {
+      await _notifications.doc(notificationId).update({'isRead': true});
+    } catch (e) {
+      throw _toNotificationException(
+        e,
+        'Could not mark the notification as read. Please try again.',
+      );
+    }
+  }
+
+  /// Marks several notifications as read in one go.
+  Future<void> markAllAsRead(List<String> notificationIds) async {
+    if (notificationIds.isEmpty) return;
+    try {
+      // A batch sends all the updates together: either all of them are
+      // saved or none are, and it is one request instead of many.
+      final WriteBatch batch = _firestore.batch();
+      for (final String id in notificationIds) {
+        batch.update(_notifications.doc(id), {'isRead': true});
+      }
+      await batch.commit();
+    } catch (e) {
+      throw _toNotificationException(
+        e,
+        'Could not mark the notifications as read. Please try again.',
+      );
+    }
+  }
+
   /// Turns any error into a [NotificationException] with a message a user
   /// understands. [fallback] is used when the error is not one we know.
   NotificationException _toNotificationException(

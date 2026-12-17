@@ -6,6 +6,7 @@ import '../models/payment.dart';
 import '../models/user_model.dart';
 import '../services/loan_exception.dart';
 import '../services/loan_service.dart';
+import '../services/notification_exception.dart';
 import '../services/notification_service.dart';
 import '../utils/formatters.dart';
 
@@ -433,6 +434,89 @@ class LoanProvider extends ChangeNotifier {
     notifyListeners();
 
     await _refreshAfterPaymentChange(loan.id);
+    return success;
+  }
+
+  /// Finds the loan a notification is about, so the Notifications screen
+  /// can open Loan Detail. Returns null if it can't, and the reason is in
+  /// [errorMessage].
+  Future<Loan?> findLoanForNotification(String loanId) async {
+    _errorMessage = null;
+    // Read my loans again first, so Loan Detail shows the latest status
+    // (e.g. a request that was just accepted).
+    // We don't read the single loan with getLoan(): for a cancelled
+    // (deleted) loan the security rules answer "permission denied", which
+    // would be a confusing message. The list query has no such problem.
+    await loadMyLoans();
+
+    final Loan? loan = loanById(loanId);
+    if (loan == null) {
+      _errorMessage =
+          _loadErrorMessage ??
+          'This loan no longer exists. The request may have been cancelled.';
+      notifyListeners();
+    }
+    return loan;
+  }
+
+  /// The lender reminds the borrower about an accepted loan. This creates a
+  /// "reminder" notification for the borrower. Returns true if it worked;
+  /// if not, the reason is in [errorMessage].
+  Future<bool> sendReminder(Loan loan) async {
+    final UserModel? me = _user;
+    if (me == null) {
+      _errorMessage = 'Please log in again.';
+      notifyListeners();
+      return false;
+    }
+    // Section 6: only the lender can send a reminder.
+    if (loan.lenderId != me.uid) {
+      _errorMessage = 'Only the lender can send a reminder.';
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool success = false;
+    try {
+      // Use the latest loan, so the reminder shows the real remaining
+      // amount and is not sent for a loan that is already paid.
+      final Loan? latest = await _loanService.getLoan(loan.id);
+      if (latest == null) {
+        _errorMessage = 'This loan no longer exists.';
+      } else if (latest.status != Loan.accepted) {
+        _errorMessage = 'Reminders can only be sent for an accepted loan.';
+      } else if (_roundMoney(latest.remainingAmount) <= 0) {
+        _errorMessage = 'Nothing is left to pay on this loan.';
+      } else {
+        // Unlike the other actions, the notification IS the action here,
+        // so if it fails we tell the user.
+        await _notificationService.createNotification(
+          toUserId: latest.borrowerId,
+          fromUserId: me.uid,
+          fromUsername: me.username,
+          loanId: latest.id,
+          type: NotificationModel.reminder,
+          message:
+              '${me.username} reminded you: '
+              '${Formatters.currency(latest.remainingAmount)} '
+              'due on ${Formatters.date(latest.dueDate)}',
+        );
+        success = true;
+      }
+    } on LoanException catch (e) {
+      _errorMessage = e.message;
+    } on NotificationException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = 'Something went wrong. Please try again.';
+    }
+
+    _isBusy = false;
+    notifyListeners();
     return success;
   }
 

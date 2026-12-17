@@ -14,7 +14,8 @@ import '../widgets/payment_tile.dart';
 /// - lender + pending: Accept / Reject
 /// - borrower + pending: Cancel request
 /// - borrower + accepted: Add payment, delete own unconfirmed payment
-/// - lender + accepted: Confirm payment, and Mark as Paid when fully paid
+/// - lender + accepted: Confirm payment, Send reminder, and Mark as Paid
+///   when fully paid
 class LoanDetailScreen extends StatefulWidget {
   // The loan that was tapped in the Loans list.
   final Loan loan;
@@ -196,6 +197,16 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     final bool ok = await provider.markAsPaid(loan);
     if (!mounted) return;
     _showMessage(ok ? 'Loan marked as paid.' : _errorText(provider));
+  }
+
+  /// Lender: send the borrower a reminder notification.
+  Future<void> _sendReminder(Loan loan, String otherUsername) async {
+    final LoanProvider provider = context.read<LoanProvider>();
+    final bool ok = await provider.sendReminder(loan);
+    if (!mounted) return;
+    _showMessage(
+      ok ? 'Reminder sent to @$otherUsername.' : _errorText(provider),
+    );
   }
 
   @override
@@ -486,6 +497,18 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         Text(
           'This loan is fully paid and closed.',
           style: theme.textTheme.bodyMedium,
+        ),
+      );
+    }
+
+    // Lender + accepted + something still owed: Send reminder (section 6).
+    if (loan.status == Loan.accepted && iAmLender && loan.remainingAmount > 0) {
+      children.add(const SizedBox(height: 12));
+      children.add(
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => _sendReminder(loan, otherUsername),
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Send reminder'),
         ),
       );
     }

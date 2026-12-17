@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/notification_provider.dart';
 import 'cash_book_screen.dart';
 import 'dashboard_screen.dart';
 import 'loans_screen.dart';
@@ -25,8 +27,16 @@ class _MainShellState extends State<MainShell> {
     NotificationsScreen(),
   ];
 
+  // Position of the Notifications tab in [_tabs].
+  static const int _notificationsTab = 3;
+
   @override
   Widget build(BuildContext context) {
+    // watch: rebuild the badge when the unread count changes.
+    final int unreadCount = context.watch<NotificationProvider>().unreadCount;
+    // Big numbers are shortened to "99+" so the badge stays small.
+    final String badgeText = unreadCount > 99 ? '99+' : '$unreadCount';
+
     return Scaffold(
       // IndexedStack keeps every tab alive, so a tab keeps its scroll
       // position and data when the user switches away and back.
@@ -35,26 +45,40 @@ class _MainShellState extends State<MainShell> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
+          // There are no push messages, so check for new notifications
+          // each time the user opens the tab.
+          if (index == _notificationsTab) {
+            context.read<NotificationProvider>().loadMyNotifications();
+          }
         },
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard),
             label: 'Dashboard',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
             selectedIcon: Icon(Icons.account_balance_wallet),
             label: 'Cash Book',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.handshake_outlined),
             selectedIcon: Icon(Icons.handshake),
             label: 'Loans',
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_none),
-            selectedIcon: Icon(Icons.notifications),
+            // Badge shows the unread count, and hides itself at 0.
+            icon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text(badgeText),
+              child: const Icon(Icons.notifications_none),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text(badgeText),
+              child: const Icon(Icons.notifications),
+            ),
             label: 'Notifications',
           ),
         ],

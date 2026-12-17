@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cash_provider.dart';
 import 'providers/loan_provider.dart';
+import 'providers/notification_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/startup_error_screen.dart';
 import 'services/cash_service.dart';
@@ -61,6 +62,13 @@ Future<void> main() async {
         ChangeNotifierProxyProvider<AuthProvider, LoanProvider>(
           create: (_) => LoanProvider(),
           update: (_, auth, loans) => loans!..setUser(auth.currentUser),
+        ),
+        // NotificationProvider also follows the login, so each user only
+        // sees their own notifications.
+        ChangeNotifierProxyProvider<AuthProvider, NotificationProvider>(
+          create: (_) => NotificationProvider(),
+          update: (_, auth, notifications) =>
+              notifications!..setUser(auth.currentUser?.uid),
         ),
       ],
       child: const LendBookApp(),
