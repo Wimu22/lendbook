@@ -8,9 +8,11 @@ import 'providers/auth_provider.dart';
 import 'providers/cash_provider.dart';
 import 'providers/loan_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/reminder_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/startup_error_screen.dart';
 import 'services/cash_service.dart';
+import 'services/reminder_service.dart';
 import 'utils/app_theme.dart';
 
 Future<void> main() async {
@@ -39,6 +41,14 @@ Future<void> main() async {
       ),
     );
     return;
+  }
+
+  // Get local reminders ready. In its own try/catch: if this fails, the
+  // app still works, only the reminders on this phone are missing.
+  try {
+    await ReminderService.init();
+  } catch (e) {
+    debugPrint('Could not set up reminders: $e');
   }
 
   runApp(
@@ -70,6 +80,9 @@ Future<void> main() async {
           update: (_, auth, notifications) =>
               notifications!..setUser(auth.currentUser?.uid),
         ),
+        // Notification permission and the test reminder. It does not
+        // depend on who is logged in, so a normal provider is enough.
+        ChangeNotifierProvider(create: (_) => ReminderProvider()),
       ],
       child: const LendBookApp(),
     ),

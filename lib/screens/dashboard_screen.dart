@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/reminder_provider.dart';
 import '../widgets/empty_state.dart';
 
-/// Dashboard tab. For now: a greeting and the logout button.
-/// Totals and recent loans come in task 5.4.
+/// Dashboard tab. For now: a greeting, the logout button and a menu with
+/// "Send test reminder". Totals and recent loans come in task 5.4.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
@@ -44,6 +45,24 @@ class DashboardScreen extends StatelessWidget {
     // On success AuthGate shows the Login screen automatically.
   }
 
+  /// Schedules a demo reminder that appears in about 10 seconds.
+  Future<void> _sendTestReminder(BuildContext context) async {
+    final String? error = await context
+        .read<ReminderProvider>()
+        .sendTestReminder();
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              'Test reminder scheduled. It will appear in about 10 seconds '
+                  '(you can close the app).',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String name =
@@ -57,6 +76,23 @@ class DashboardScreen extends StatelessWidget {
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),
             onPressed: () => _confirmLogout(context),
+          ),
+          // The three-dot menu. Only one item for now.
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (String value) {
+              if (value == 'test_reminder') _sendTestReminder(context);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'test_reminder',
+                child: ListTile(
+                  leading: Icon(Icons.alarm),
+                  title: Text('Send test reminder'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
           ),
         ],
       ),

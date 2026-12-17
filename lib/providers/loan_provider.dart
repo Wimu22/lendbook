@@ -8,6 +8,7 @@ import '../services/loan_exception.dart';
 import '../services/loan_service.dart';
 import '../services/notification_exception.dart';
 import '../services/notification_service.dart';
+import '../services/reminder_service.dart';
 import '../utils/formatters.dart';
 
 /// Holds the logged-in user's loans (both lent and borrowed) and the
@@ -17,6 +18,7 @@ import '../utils/formatters.dart';
 class LoanProvider extends ChangeNotifier {
   final LoanService _loanService = LoanService();
   final NotificationService _notificationService = NotificationService();
+  final ReminderService _reminderService = ReminderService();
 
   // The logged-in user, or null when nobody is logged in.
   // Set by setUser(), which main.dart calls whenever AuthProvider changes.
@@ -147,12 +149,14 @@ class LoanProvider extends ChangeNotifier {
     _loadErrorMessage = null;
     notifyListeners();
 
+    bool loadedOk = false;
     try {
       final List<Loan> loaded = await _loanService.getMyLoans(user.uid);
       // While we were waiting for Firestore, the user might have logged
       // out or switched account. Then these loans are not theirs: ignore.
       if (_user?.uid != user.uid) return;
       _loans = loaded;
+      loadedOk = true;
     } on LoanException catch (e) {
       _loadErrorMessage = e.message;
     } catch (e) {
@@ -161,6 +165,35 @@ class LoanProvider extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+
+    // Only with fresh data: with an old list we might schedule reminders
+    // for a loan that was paid in the meantime.
+    if (loadedOk) {
+      await _updateReminders(user.uid);
+    }
+  }
+
+  /// Keeps the local reminders on this phone in step with my loans
+  /// (section 6). Only loans I BORROWED get reminders: the lender accepts
+  /// on their own phone, so the borrower's phone schedules them here.
+  /// - accepted and money still owed: replace its 3 reminders
+  /// - anything else (paid, or nothing left to pay): cancel its reminders
+  Future<void> _updateReminders(String uid) async {
+    for (final Loan loan in _loans) {
+      if (loan.borrowerId != uid) continue;
+      try {
+        if (loan.status == Loan.accepted &&
+            _roundMoney(loan.remainingAmount) > 0) {
+          await _reminderService.scheduleLoanReminders(loan);
+        } else {
+          await _reminderService.cancelLoanReminders(loan.id);
+        }
+      } catch (e) {
+        // A reminder problem must not break the loans screens, so only log
+        // it and carry on with the next loan.
+        debugPrint('Could not update reminders for loan ${loan.id}: $e');
+      }
+    }
   }
 
   /// Looks up a lender by username. Returns the user if found; if not,

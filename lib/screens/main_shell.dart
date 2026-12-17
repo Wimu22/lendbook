@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/notification_provider.dart';
+import '../providers/reminder_provider.dart';
 import 'cash_book_screen.dart';
 import 'dashboard_screen.dart';
 import 'loans_screen.dart';
@@ -29,6 +30,18 @@ class _MainShellState extends State<MainShell> {
 
   // Position of the Notifications tab in [_tabs].
   static const int _notificationsTab = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ask for notification permission once the user is logged in and sees
+    // the app, so loan reminders can be shown (Android 13+ asks; older
+    // versions allow it automatically). Wait for the first frame, because
+    // the permission dialog needs a visible screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ReminderProvider>().requestPermission();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
