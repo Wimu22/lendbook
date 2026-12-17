@@ -238,7 +238,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 5.1 NotificationModel, NotificationService; create notifications on loan actions
 - [x] 5.2 Notifications screen; Send reminder button
 - [x] 5.3 Local scheduled reminders (flutter_local_notifications)
-- [ ] 5.4 Dashboard screen
+- [x] 5.4 Dashboard screen
 
 ### Day 6 – Thu 17 Dec – Errors, polish, release
 - [ ] 6.1 Internet/error handling review across the app

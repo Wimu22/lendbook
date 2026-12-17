@@ -81,6 +81,35 @@ class LoanProvider extends ChangeNotifier {
   /// True if I am the lender of [loan], false if I am the borrower.
   bool isLender(Loan loan) => loan.lenderId == _user?.uid;
 
+  // ---------- Dashboard ----------
+
+  /// Dashboard "I owe": what is still left to pay on loans I borrowed.
+  /// Only accepted loans count: pending and rejected ones were never
+  /// agreed, and paid ones are finished.
+  double get totalIOwe => _totalRemaining(loansIBorrowed);
+
+  /// Dashboard "Owed to me": what people still owe me on loans I lent.
+  double get totalOwedToMe => _totalRemaining(loansILent);
+
+  /// Dashboard "Upcoming due": my next 3 accepted loans, earliest due date
+  /// first (overdue ones come first, because their date is the earliest).
+  List<Loan> get upcomingDueLoans {
+    final List<Loan> accepted = _loans
+        .where((Loan loan) => loan.status == Loan.accepted)
+        .toList();
+    accepted.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    return accepted.take(3).toList();
+  }
+
+  /// Sum of the remaining amounts of the accepted loans in [loans].
+  double _totalRemaining(List<Loan> loans) {
+    double total = 0;
+    for (final Loan loan in loans) {
+      if (loan.status == Loan.accepted) total += loan.remainingAmount;
+    }
+    return total;
+  }
+
   /// The payments of [loanId], newest first. Empty if they are not loaded
   /// (so a different loan's payments are never shown by mistake).
   List<Payment> paymentsFor(String loanId) {
