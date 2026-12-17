@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/loan.dart';
+import '../models/notification_model.dart';
 import '../models/payment.dart';
 import '../models/user_model.dart';
 import '../services/loan_exception.dart';
 import '../services/loan_service.dart';
+import '../services/notification_service.dart';
 import '../utils/formatters.dart';
 
 /// Holds the logged-in user's loans (both lent and borrowed) and the
@@ -13,6 +15,7 @@ import '../utils/formatters.dart';
 /// notifyListeners() so the screens rebuild.
 class LoanProvider extends ChangeNotifier {
   final LoanService _loanService = LoanService();
+  final NotificationService _notificationService = NotificationService();
 
   // The logged-in user, or null when nobody is logged in.
   // Set by setUser(), which main.dart calls whenever AuthProvider changes.
@@ -237,6 +240,13 @@ class LoanProvider extends ChangeNotifier {
         _loans = [loan, ..._loans];
       }
       success = true;
+      await _notifyOtherUser(
+        me: me,
+        toUserId: lender.uid,
+        loanId: loan.id,
+        type: NotificationModel.request,
+        message: '${me.username} requested ${Formatters.currency(amount)}',
+      );
     } on LoanException catch (e) {
       _errorMessage = e.message;
     } catch (e) {
@@ -287,6 +297,20 @@ class LoanProvider extends ChangeNotifier {
           Loan.fromMap(loan.id, {...loan.toMap(), 'status': newStatus}),
         );
         success = true;
+        // Tell the borrower whether their request was accepted or rejected.
+        final bool isAccepted = newStatus == Loan.accepted;
+        await _notifyOtherUser(
+          me: me,
+          toUserId: loan.borrowerId,
+          loanId: loan.id,
+          type: isAccepted
+              ? NotificationModel.accepted
+              : NotificationModel.rejected,
+          message:
+              '${me.username} ${isAccepted ? 'accepted' : 'rejected'} '
+              'your request for '
+              '${Formatters.currency(loan.amount)}',
+        );
       }
     } on LoanException catch (e) {
       _errorMessage = e.message;
@@ -388,6 +412,15 @@ class LoanProvider extends ChangeNotifier {
             Loan.fromMap(loan.id, {...latest.toMap(), 'status': Loan.paid}),
           );
           success = true;
+          await _notifyOtherUser(
+            me: me,
+            toUserId: loan.borrowerId,
+            loanId: loan.id,
+            type: NotificationModel.paid,
+            message:
+                '${me.username} marked your loan of '
+                '${Formatters.currency(loan.amount)} as paid',
+          );
         }
       }
     } on LoanException catch (e) {
@@ -496,6 +529,15 @@ class LoanProvider extends ChangeNotifier {
         } else {
           await _loanService.addPayment(loan.id, amount, date);
           success = true;
+          await _notifyOtherUser(
+            me: me,
+            toUserId: loan.lenderId,
+            loanId: loan.id,
+            type: NotificationModel.payment,
+            message:
+                '${me.username} added a payment of '
+                '${Formatters.currency(amount)}',
+          );
         }
       }
     } on LoanException catch (e) {
@@ -603,6 +645,15 @@ class LoanProvider extends ChangeNotifier {
       } else {
         await _loanService.confirmPayment(loan.id, latestPayment);
         success = true;
+        await _notifyOtherUser(
+          me: me,
+          toUserId: loan.borrowerId,
+          loanId: loan.id,
+          type: NotificationModel.confirmed,
+          message:
+              '${me.username} confirmed your payment of '
+              '${Formatters.currency(latestPayment.amount)}',
+        );
       }
     } on LoanException catch (e) {
       _errorMessage = e.message;
@@ -615,6 +666,31 @@ class LoanProvider extends ChangeNotifier {
 
     await _refreshAfterPaymentChange(loan.id);
     return success;
+  }
+
+  /// Creates a notification for the other user of a loan.
+  /// It is called only AFTER the main action has been saved. If saving the
+  /// notification fails, the main action still counts as done, so the
+  /// error is only logged and never shown to the user or thrown again.
+  Future<void> _notifyOtherUser({
+    required UserModel me,
+    required String toUserId,
+    required String loanId,
+    required String type,
+    required String message,
+  }) async {
+    try {
+      await _notificationService.createNotification(
+        toUserId: toUserId,
+        fromUserId: me.uid,
+        fromUsername: me.username,
+        loanId: loanId,
+        type: type,
+        message: message,
+      );
+    } catch (e) {
+      debugPrint('Could not create "$type" notification: $e');
+    }
   }
 
   /// After a payment changes, read the payments and the loans again, so the
