@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "920784472368-nrfv71fs42gjc21mj8intpdnvd0h5r3i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.wimu.lendbook",
+            "certificate_hash": "962ca8739bff10ec0859ceb48b8be4182048dc78"
+          }
+        },
+        {
           "client_id": "920784472368-tcoffmnokmcu70vbd5jrkboc8lqves8p.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
