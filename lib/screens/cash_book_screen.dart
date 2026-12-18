@@ -136,8 +136,8 @@ class CashBookScreen extends StatelessWidget {
 
     return Container(
       // Same margin and corners as the card, so it lines up behind it.
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      margin: AppTheme.cardMargin,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: Alignment.centerRight,
       decoration: BoxDecoration(
         color: colors.error,

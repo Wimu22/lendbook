@@ -24,7 +24,7 @@ class NotificationTile extends StatelessWidget {
     final Color color = _colorForType(notification.type);
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: AppTheme.cardMargin,
       // Clip so the tap ripple keeps the card's rounded corners.
       clipBehavior: Clip.antiAlias,
       child: ListTile(

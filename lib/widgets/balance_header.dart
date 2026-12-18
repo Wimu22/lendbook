@@ -32,8 +32,8 @@ class BalanceHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
+      margin: AppTheme.pagePadding,
+      padding: AppTheme.cardPadding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         // Brand red fading to the darker red (section 7: gradient end).
@@ -51,11 +51,15 @@ class BalanceHeader extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(color: textColor),
           ),
           const SizedBox(height: 4),
-          Text(
-            balanceText,
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: textColor,
-              fontWeight: FontWeight.bold,
+          // FittedBox makes a very long amount smaller instead of cutting it.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              balanceText,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: textColor,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -69,6 +73,7 @@ class BalanceHeader extends StatelessWidget {
                   amountText: '+ ${Formatters.currency(totalIncome)}',
                 ),
               ),
+              const SizedBox(width: 12),
               Expanded(
                 child: _buildTotal(
                   theme: theme,
@@ -106,13 +111,15 @@ class BalanceHeader extends StatelessWidget {
                 label,
                 style: theme.textTheme.bodySmall?.copyWith(color: textColor),
               ),
-              Text(
-                amountText,
-                // Long amounts shrink with "..." instead of overflowing.
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: textColor,
-                  fontWeight: FontWeight.bold,
+              // Long amounts get smaller, so the full number is always shown.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  amountText,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

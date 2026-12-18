@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../models/loan.dart';
 import '../models/payment.dart';
 import '../providers/loan_provider.dart';
+import '../utils/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_payment_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/loan_card.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/payment_tile.dart';
@@ -269,9 +271,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     final ThemeData theme = Theme.of(context);
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: AppTheme.cardMargin,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: AppTheme.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -331,7 +333,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,7 +522,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       children.add(
         OutlinedButton.icon(
           onPressed: busy ? null : () => _sendReminder(loan, otherUsername),
-          icon: const Icon(Icons.notifications_active_outlined),
+          icon: const Icon(Icons.alarm),
           label: const Text('Send reminder'),
         ),
       );
@@ -538,7 +540,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     if (children.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: AppTheme.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -560,27 +562,14 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         child: Center(child: CircularProgressIndicator()),
       );
     } else if (provider.paymentsErrorMessage != null && payments.isEmpty) {
-      content = Text(
-        '${provider.paymentsErrorMessage}\nPull down to try again.',
-        style: theme.textTheme.bodyMedium,
+      content = EmptyState(
+        icon: Icons.error_outline,
+        message: '${provider.paymentsErrorMessage}\nPull down to try again.',
       );
     } else if (payments.isEmpty) {
-      content = Row(
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'No payments yet.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
+      content = const EmptyState(
+        icon: Icons.receipt_long_outlined,
+        message: 'No payments yet.',
       );
     } else {
       content = Column(
@@ -610,9 +599,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     }
 
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      margin: AppTheme.cardMargin,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: AppTheme.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

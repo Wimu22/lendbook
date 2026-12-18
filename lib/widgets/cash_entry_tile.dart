@@ -24,7 +24,7 @@ class CashEntryTile extends StatelessWidget {
     final String sign = isIncome ? '+' : '−';
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: AppTheme.cardMargin,
       child: ListTile(
         onTap: onTap,
         // Rounded like the card, so the tap ripple stays inside the corners.
@@ -37,20 +37,36 @@ class CashEntryTile extends StatelessWidget {
           backgroundColor: color.withValues(alpha: 0.12),
           child: Icon(icon, color: color),
         ),
-        title: Text(
-          entry.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium,
+        // Title and amount share the first line, so the date below always
+        // has the full width.
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                entry.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(width: 12),
+            // A long amount gets smaller instead of pushing the title away.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$sign ${Formatters.currency(entry.amount)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         subtitle: Text(Formatters.date(entry.date)),
-        trailing: Text(
-          '$sign ${Formatters.currency(entry.amount)}',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../utils/app_theme.dart';
 import '../utils/formatters.dart';
 
 /// A small white card with an icon, a label and an amount.
@@ -25,10 +26,8 @@ class SummaryCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     return Card(
-      // No margin: the Dashboard puts the space between the two cards.
-      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: AppTheme.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

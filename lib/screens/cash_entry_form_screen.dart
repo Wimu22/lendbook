@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/cash_entry.dart';
 import '../providers/cash_provider.dart';
+import '../utils/app_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 
@@ -138,92 +139,97 @@ class _CashEntryFormScreenState extends State<CashEntryFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Income or expense. Each option has an icon and a label,
-              // not only a colour (section 7).
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: CashEntry.income,
-                    icon: Icon(Icons.arrow_upward),
-                    label: Text('Income'),
-                  ),
-                  ButtonSegment(
-                    value: CashEntry.expense,
-                    icon: Icon(Icons.arrow_downward),
-                    label: Text('Expense'),
-                  ),
-                ],
-                selected: {_type},
-                onSelectionChanged: (Set<String> selection) {
-                  setState(() => _type = selection.first);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  hintText: 'e.g. Salary, Groceries',
-                  prefixIcon: Icon(Icons.title),
+          // Not a ListView: that removes fields that are scrolled away, and
+          // then validate() would skip them.
+          child: SingleChildScrollView(
+            padding: AppTheme.pagePadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Income or expense. Each option has an icon and a label,
+                // not only a colour (section 7).
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: CashEntry.income,
+                      icon: Icon(Icons.arrow_upward),
+                      label: Text('Income'),
+                    ),
+                    ButtonSegment(
+                      value: CashEntry.expense,
+                      icon: Icon(Icons.arrow_downward),
+                      label: Text('Expense'),
+                    ),
+                  ],
+                  selected: {_type},
+                  onSelectionChanged: (Set<String> selection) {
+                    setState(() => _type = selection.first);
+                  },
                 ),
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                validator: Validators.title,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _amountController,
-                decoration: const InputDecoration(
-                  labelText: 'Amount',
-                  prefixText: 'Rs. ',
-                  prefixIcon: Icon(Icons.payments_outlined),
-                ),
-                // Number keyboard with a decimal point.
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textInputAction: TextInputAction.next,
-                validator: Validators.amount,
-              ),
-              const SizedBox(height: 16),
-              // Looks like the other fields, but opens a date picker on tap.
-              InkWell(
-                onTap: _pickDate,
-                child: InputDecorator(
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _titleController,
                   decoration: const InputDecoration(
-                    labelText: 'Date',
-                    prefixIcon: Icon(Icons.calendar_today_outlined),
+                    labelText: 'Title',
+                    hintText: 'e.g. Salary, Groceries',
+                    prefixIcon: Icon(Icons.title),
                   ),
-                  child: Text(Formatters.date(_date)),
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.title,
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  prefixIcon: Icon(Icons.notes),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _amountController,
+                  decoration: const InputDecoration(
+                    labelText: 'Amount',
+                    prefixText: 'Rs. ',
+                    prefixIcon: Icon(Icons.payments_outlined),
+                  ),
+                  // Number keyboard with a decimal point.
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.amount,
                 ),
-                textCapitalization: TextCapitalization.sentences,
-                maxLines: 3,
-                minLines: 1,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                // Disabled while saving so the entry is not saved twice.
-                onPressed: _isSaving ? null : _save,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(_isEditing ? 'Save Changes' : 'Add Entry'),
-              ),
-            ],
+                const SizedBox(height: 16),
+                // Looks like the other fields, but opens a date picker on tap.
+                InkWell(
+                  onTap: _pickDate,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Date',
+                      prefixIcon: Icon(Icons.event_outlined),
+                    ),
+                    child: Text(Formatters.date(_date)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _noteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (optional)',
+                    prefixIcon: Icon(Icons.notes),
+                  ),
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: 3,
+                  minLines: 1,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  // Disabled while saving so the entry is not saved twice.
+                  onPressed: _isSaving ? null : _save,
+                  child: _isSaving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(_isEditing ? 'Save Changes' : 'Add Entry'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

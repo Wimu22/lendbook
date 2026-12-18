@@ -152,80 +152,85 @@ class _NewLoanRequestScreenState extends State<NewLoanRequestScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _buildUsernameRow(isBusy),
-                    const SizedBox(height: 8),
-                    _buildSearchResult(),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _amountController,
-                      decoration: const InputDecoration(
-                        labelText: 'Amount',
-                        prefixText: 'Rs. ',
-                        prefixIcon: Icon(Icons.payments_outlined),
-                      ),
-                      // Number keyboard with a decimal point.
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.amount,
-                    ),
-                    const SizedBox(height: 16),
-                    // Looks like the other fields, but opens a date picker on tap.
-                    InkWell(
-                      onTap: _pickDueDate,
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Due date',
-                          prefixIcon: const Icon(Icons.event_outlined),
-                          errorText: _dueDateError,
-                        ),
-                        child: Text(
-                          _dueDate == null
-                              ? 'Choose a date'
-                              : Formatters.date(_dueDate!),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _noteController,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
-                        hintText: 'e.g. For the bike repair',
-                        prefixIcon: Icon(Icons.notes),
-                      ),
-                      textCapitalization: TextCapitalization.sentences,
-                      maxLines: 3,
-                      minLines: 1,
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      // Enabled only when a lender was found and nothing is
-                      // running, so the request cannot be sent twice.
-                      onPressed: (_lender == null || isBusy) ? null : _sendRequest,
-                      child: (isBusy && _lender != null)
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Send Request'),
-                    ),
-                    if (_lender == null) ...[
+                // Not a ListView: that removes fields that are scrolled away, and
+                // then validate() would skip them.
+                child: SingleChildScrollView(
+                  padding: AppTheme.pagePadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildUsernameRow(isBusy),
                       const SizedBox(height: 8),
-                      Text(
-                        'Find the lender first to send the request.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.textSecondary,
-                            ),
+                      _buildSearchResult(),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _amountController,
+                        decoration: const InputDecoration(
+                          labelText: 'Amount',
+                          prefixText: 'Rs. ',
+                          prefixIcon: Icon(Icons.payments_outlined),
+                        ),
+                        // Number keyboard with a decimal point.
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        validator: Validators.amount,
                       ),
+                      const SizedBox(height: 16),
+                      // Looks like the other fields, but opens a date picker on tap.
+                      InkWell(
+                        onTap: _pickDueDate,
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Due date',
+                            prefixIcon: const Icon(Icons.event_outlined),
+                            errorText: _dueDateError,
+                          ),
+                          child: Text(
+                            _dueDate == null
+                                ? 'Choose a date'
+                                : Formatters.date(_dueDate!),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _noteController,
+                        decoration: const InputDecoration(
+                          labelText: 'Note (optional)',
+                          hintText: 'e.g. For the bike repair',
+                          prefixIcon: Icon(Icons.notes),
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 3,
+                        minLines: 1,
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        // Enabled only when a lender was found and nothing is
+                        // running, so the request cannot be sent twice.
+                        onPressed: (_lender == null || isBusy) ? null : _sendRequest,
+                        child: (isBusy && _lender != null)
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Send Request'),
+                      ),
+                      if (_lender == null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Find the lender first to send the request.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: AppTheme.textSecondary,
+                              ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -270,6 +275,10 @@ class _NewLoanRequestScreenState extends State<NewLoanRequestScreen> {
           height: 56,
           child: OutlinedButton(
             onPressed: isBusy ? null : _findLender,
+            // Narrower than normal, to leave more room for the username.
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
             child: (isBusy && _lender == null)
                 ? const SizedBox(
                     height: 20,

@@ -243,7 +243,7 @@ an icon, or a text label (e.g. status chip "Pending").
 
 ### Day 6 – Thu 17 Dec – Errors, polish, release
 - [x] 6.1 Internet/error handling review across the app
-- [ ] 6.2 UI polish: colours, icons, empty states, loading indicators
+- [x] 6.2 UI polish: colours, icons, empty states, loading indicators
 - [ ] 6.3 App name and icon; README for GitHub
 - [ ] 6.4 Release keystore, release SHA-1 in Firebase, release APK
 - [ ] 6.5 Test cases (5–10) and screenshots

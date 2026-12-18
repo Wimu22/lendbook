@@ -207,8 +207,9 @@ class _LoansScreenState extends State<LoansScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        // Gives the message some height so it sits near the middle.
-        SizedBox(height: 320, child: EmptyState(icon: icon, message: message)),
+        // Same space above the message as on the Notifications screen.
+        const SizedBox(height: 80),
+        EmptyState(icon: icon, message: message),
       ],
     );
   }

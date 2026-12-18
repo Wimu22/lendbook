@@ -66,13 +66,13 @@ class LoanCard extends StatelessWidget {
         : theme.colorScheme.primary;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: AppTheme.cardMargin,
       // clipBehavior keeps the tap ripple inside the rounded corners.
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: AppTheme.cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -113,8 +113,8 @@ class LoanCard extends StatelessWidget {
           child: Icon(Icons.person_outline, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 12),
-        // Expanded lets a long username shrink (with "...") instead of
-        // pushing the amount off the card.
+        // Username and amount each get half of the space. A long username
+        // ends with "...", and a long amount gets smaller.
         Expanded(
           child: Text(
             '@$otherUsername',
@@ -124,10 +124,16 @@ class LoanCard extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          Formatters.currency(loan.amount),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              Formatters.currency(loan.amount),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ),
       ],
@@ -137,10 +143,14 @@ class LoanCard extends StatelessWidget {
   /// Due date (or "Overdue" warning) on the left, status chip on the right.
   Widget _buildDueRow(ThemeData theme) {
     final bool overdue = _isOverdue;
-    // Amber for overdue, with an icon and the word "Overdue", so the
-    // meaning does not depend on colour alone (section 7).
-    final Color color = overdue
+    // Overdue: amber icon and the word "Overdue", so the meaning does not
+    // depend on colour alone (section 7). The text itself stays dark,
+    // because amber text on white is hard to read.
+    final Color iconColor = overdue
         ? AppTheme.pending
+        : theme.colorScheme.onSurfaceVariant;
+    final Color textColor = overdue
+        ? theme.colorScheme.onSurface
         : theme.colorScheme.onSurfaceVariant;
 
     return Row(
@@ -148,7 +158,7 @@ class LoanCard extends StatelessWidget {
         Icon(
           overdue ? Icons.warning_amber_rounded : Icons.event_outlined,
           size: 18,
-          color: color,
+          color: iconColor,
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -156,10 +166,11 @@ class LoanCard extends StatelessWidget {
             overdue
                 ? 'Overdue · ${Formatters.date(loan.dueDate)}'
                 : 'Due ${Formatters.date(loan.dueDate)}',
-            maxLines: 1,
+            // Two lines, so a small screen still shows the whole date.
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: color,
+              color: textColor,
               fontWeight: overdue ? FontWeight.bold : null,
             ),
           ),

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 /// A big icon with a short message, centred on the screen.
-/// Used when a list has nothing to show (PROJECT_PLAN.md section 7),
-/// and for tabs that are not built yet.
+/// Used when a list has nothing to show or could not be loaded
+/// (PROJECT_PLAN.md section 7).
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
@@ -14,7 +14,8 @@ class EmptyState extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     return Center(
-      child: Padding(
+      // Scrolls if the space is too small (small phone or large text).
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

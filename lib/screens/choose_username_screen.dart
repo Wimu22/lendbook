@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../utils/app_theme.dart';
 import '../utils/validators.dart';
 
 /// Shown once, after a user's first Google login, so they can pick the unique
@@ -62,7 +63,7 @@ class _ChooseUsernameScreenState extends State<ChooseUsernameScreen> {
       appBar: AppBar(title: const Text('Choose a username')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -83,7 +84,7 @@ class _ChooseUsernameScreenState extends State<ChooseUsernameScreen> {
               const SizedBox(height: 16),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: AppTheme.cardPadding,
                   child: Form(
                     key: _formKey,
                     child: Column(

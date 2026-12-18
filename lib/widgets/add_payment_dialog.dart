@@ -85,6 +85,8 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
       canPop: !busy,
       child: AlertDialog(
         title: const Text('Add payment'),
+        // Lets the dialog scroll when the keyboard leaves little space.
+        scrollable: true,
         content: Form(
           key: _formKey,
           child: Column(

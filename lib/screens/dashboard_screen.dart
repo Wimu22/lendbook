@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/loan.dart';
+import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cash_provider.dart';
 import '../providers/loan_provider.dart';
@@ -99,31 +100,40 @@ class DashboardScreen extends StatelessWidget {
     // watch: rebuild when the cash entries or the loans change.
     final CashProvider cash = context.watch<CashProvider>();
     final LoanProvider loans = context.watch<LoanProvider>();
-    final bool isLoggingOut = context.watch<AuthProvider>().isLoading;
+    final AuthProvider auth = context.watch<AuthProvider>();
+    final UserModel? user = auth.currentUser;
     final ThemeData theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
-          IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
-            // Disabled while logging out, so it can't be tapped twice.
-            onPressed: isLoggingOut ? null : () => _confirmLogout(context),
-          ),
-          // The three-dot menu. Only one item for now.
+          // The menu: my profile, the test reminder and log out.
           PopupMenuButton<String>(
-            tooltip: 'More',
+            tooltip: 'Menu',
+            icon: const Icon(Icons.account_circle_outlined),
             onSelected: (String value) {
               if (value == 'test_reminder') _sendTestReminder(context);
+              if (value == 'logout') _confirmLogout(context);
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem<String>(
+            itemBuilder: (_) => [
+              if (user != null) _buildProfileItem(theme, user),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
                 value: 'test_reminder',
                 child: ListTile(
                   leading: Icon(Icons.alarm),
                   title: Text('Send test reminder'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'logout',
+                // Disabled while logging out, so it can't be tapped twice.
+                enabled: !auth.isLoading,
+                child: const ListTile(
+                  leading: Icon(Icons.logout),
+                  title: Text('Log out'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -174,6 +184,36 @@ class DashboardScreen extends StatelessWidget {
             ),
             ..._buildUpcoming(context, loans),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The profile section at the top of the menu: my username and email.
+  /// enabled: false, because it only shows information.
+  PopupMenuItem<String> _buildProfileItem(ThemeData theme, UserModel user) {
+    return PopupMenuItem<String>(
+      enabled: false,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(
+          backgroundColor: theme.colorScheme.primaryContainer,
+          child: Icon(Icons.person_outline, color: theme.colorScheme.primary),
+        ),
+        // Styles are set here, or a disabled item would be pale grey.
+        title: Text(
+          '@${user.username}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium,
+        ),
+        subtitle: Text(
+          user.email,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

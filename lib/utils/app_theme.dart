@@ -27,7 +27,15 @@ class AppTheme {
 
   // Shared corner sizes
   static const double cardRadius = 16;
-  static const double buttonRadius = 12;
+  static const double buttonRadius = 12; // also inputs and small boxes
+
+  // Shared spacing, so every screen lines up the same way
+  static const EdgeInsets pagePadding = EdgeInsets.all(16);
+  static const EdgeInsets cardPadding = EdgeInsets.all(16);
+  static const EdgeInsets cardMargin = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 6,
+  );
 
   /// The light Material 3 theme used by the whole app.
   static ThemeData get lightTheme {
@@ -40,6 +48,9 @@ class AppTheme {
       onPrimary: Colors.white,
       primaryContainer: primaryLight,
       onPrimaryContainer: primaryDark,
+      // Used by Material for selected parts, e.g. the Income/Expense switch.
+      secondaryContainer: primaryLight,
+      onSecondaryContainer: primaryDark,
       surface: cardBackground,
       onSurface: textMain,
       onSurfaceVariant: textSecondary,
@@ -66,8 +77,28 @@ class AppTheme {
         color: cardBackground,
         elevation: 2,
         shadowColor: Colors.black26,
+        // No extra space by default; cards in a list use [cardMargin].
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
+        ),
+      ),
+
+      // White like the cards. Without this, Material gives pop-ups a pink
+      // tint made from the red brand colour.
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(cardRadius),
+        ),
+      ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: cardBackground,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: cardBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
         ),
       ),
 

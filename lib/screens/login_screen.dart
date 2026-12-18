@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../utils/app_theme.dart';
 import '../utils/validators.dart';
 import 'register_screen.dart';
 
@@ -94,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: AppTheme.pagePadding,
             child: Column(
               children: [
                 Icon(Icons.menu_book, size: 72, color: theme.colorScheme.primary),
@@ -109,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 24),
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: AppTheme.cardPadding,
                     child: Form(
                       key: _formKey,
                       child: Column(
