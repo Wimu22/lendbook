@@ -51,3 +51,6 @@ app.*.map.json
 # Secrets (never commit)
 .env
 *.env
+key.properties
+*.jks
+*.keystore
