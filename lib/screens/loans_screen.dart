@@ -5,6 +5,7 @@ import '../models/loan.dart';
 import '../providers/loan_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/offline_banner.dart';
 import 'loan_detail_screen.dart';
 import 'new_loan_request_screen.dart';
 
@@ -104,6 +105,7 @@ class _LoansScreenState extends State<LoansScreen> {
         ),
         body: Column(
           children: [
+            const OfflineBanner(),
             _buildSearchBox(),
             Expanded(
               child: TabBarView(

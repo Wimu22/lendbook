@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/notification_model.dart';
+import '../utils/network_constants.dart';
 import 'notification_exception.dart';
 
 /// Talks to the Firestore "notifications" collection.
@@ -37,7 +40,9 @@ class NotificationService {
         isRead: false,
         createdAt: DateTime.now(),
       );
-      await _notifications.add(notification.toMap());
+      await _notifications
+          .add(notification.toMap())
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toNotificationException(
         e,
@@ -54,6 +59,13 @@ class NotificationService {
       final QuerySnapshot<Map<String, dynamic>> result = await _notifications
           .where('toUserId', isEqualTo: uid)
           .get();
+      // Offline, a list that was never loaded on this phone comes back
+      // EMPTY instead of failing. Say "no internet", not "no notifications".
+      if (result.docs.isEmpty && result.metadata.isFromCache) {
+        throw NotificationException(
+          'No internet connection. Please check your connection and try again.',
+        );
+      }
 
       final List<NotificationModel> notifications = [];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
@@ -75,7 +87,10 @@ class NotificationService {
   /// changing the other fields.
   Future<void> markAsRead(String notificationId) async {
     try {
-      await _notifications.doc(notificationId).update({'isRead': true});
+      await _notifications
+          .doc(notificationId)
+          .update({'isRead': true})
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toNotificationException(
         e,
@@ -94,7 +109,7 @@ class NotificationService {
       for (final String id in notificationIds) {
         batch.update(_notifications.doc(id), {'isRead': true});
       }
-      await batch.commit();
+      await batch.commit().timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toNotificationException(
         e,
@@ -111,6 +126,10 @@ class NotificationService {
   ) {
     if (error is NotificationException) {
       return error;
+    }
+
+    if (error is TimeoutException) {
+      return NotificationException(NetworkConstants.slowSaveMessage);
     }
 
     if (error is FirebaseException) {

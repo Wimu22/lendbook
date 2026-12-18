@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cash_provider.dart';
+import 'providers/connectivity_provider.dart';
 import 'providers/loan_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/reminder_provider.dart';
@@ -80,6 +81,8 @@ Future<void> main() async {
           update: (_, auth, notifications) =>
               notifications!..setUser(auth.currentUser?.uid),
         ),
+        // Knows if the phone is offline, for the OfflineBanner widget.
+        ChangeNotifierProvider(create: (_) => ConnectivityProvider()),
         // Notification permission and the test reminder. It does not
         // depend on who is logged in, so a normal provider is enough.
         ChangeNotifierProvider(create: (_) => ReminderProvider()),

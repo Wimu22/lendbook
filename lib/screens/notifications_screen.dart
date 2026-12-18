@@ -7,6 +7,7 @@ import '../providers/loan_provider.dart';
 import '../providers/notification_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/notification_tile.dart';
+import '../widgets/offline_banner.dart';
 import 'loan_detail_screen.dart';
 
 /// Notifications tab: loan updates and reminders sent to me, newest first.
@@ -101,15 +102,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           IconButton(
             tooltip: 'Mark all as read',
             icon: const Icon(Icons.done_all),
-            // Disabled when there is nothing unread.
-            onPressed: provider.unreadCount > 0 ? _markAllAsRead : null,
+            // Disabled when there is nothing unread, or while saving.
+            onPressed: provider.unreadCount > 0 && !provider.isMarkingAll
+                ? _markAllAsRead
+                : null,
           ),
         ],
       ),
       body: Column(
         children: [
-          // A thin bar while a tapped notification's loan is being found.
-          if (_opening) const LinearProgressIndicator(),
+          const OfflineBanner(),
+          // A thin bar while a tapped notification's loan is being found, or
+          // while all notifications are being marked as read.
+          if (_opening || provider.isMarkingAll) const LinearProgressIndicator(),
           Expanded(child: _buildBody(provider)),
         ],
       ),

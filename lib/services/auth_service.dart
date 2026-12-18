@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_model.dart';
+import '../utils/network_constants.dart';
 import 'auth_exception.dart';
 
 /// Talks to Firebase Authentication and the Firestore users collection.
@@ -58,7 +62,10 @@ class AuthService {
         email: email.trim(),
         createdAt: DateTime.now(),
       );
-      await _users.doc(user.uid).set(user.toMap());
+      await _users
+          .doc(user.uid)
+          .set(user.toMap())
+          .timeout(NetworkConstants.saveTimeout);
       return user;
     } catch (e) {
       // If step 2 or 3 failed, remove the half-created account so the
@@ -149,7 +156,10 @@ class AuthService {
         email: firebaseUser.email ?? '',
         createdAt: DateTime.now(),
       );
-      await _users.doc(user.uid).set(user.toMap());
+      await _users
+          .doc(user.uid)
+          .set(user.toMap())
+          .timeout(NetworkConstants.saveTimeout);
       return user;
     } catch (e) {
       throw _toAuthException(e);
@@ -164,12 +174,19 @@ class AuthService {
   Future<void> logout() async {
     try {
       await _auth.signOut();
-      // Also sign out of Google, so next time the account picker is shown
-      // again instead of silently reusing the last Google account.
+    } catch (e) {
+      throw _toAuthException(e);
+    }
+
+    // Also sign out of Google, so next time the account picker is shown
+    // again instead of silently reusing the last Google account.
+    // In its own try/catch: the user is already logged out of Firebase here,
+    // so a Google problem must not be shown as "log out failed".
+    try {
       await _initialiseGoogle();
       await GoogleSignIn.instance.signOut();
     } catch (e) {
-      throw _toAuthException(e);
+      debugPrint('Could not sign out of Google: $e');
     }
   }
 
@@ -196,7 +213,10 @@ class AuthService {
   /// Saves (creates or replaces) the user document in users/{uid}.
   Future<void> saveUser(UserModel user) async {
     try {
-      await _users.doc(user.uid).set(user.toMap());
+      await _users
+          .doc(user.uid)
+          .set(user.toMap())
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toAuthException(e);
     }
@@ -222,7 +242,9 @@ class AuthService {
       final QuerySnapshot<Map<String, dynamic>> result = await _users
           .where('username', isEqualTo: username.trim().toLowerCase())
           .limit(1)
-          .get();
+          // Ask the server only: offline, the phone's own copy would wrongly
+          // say that nobody uses this username.
+          .get(const GetOptions(source: Source.server));
       return result.docs.isNotEmpty;
     } catch (e) {
       throw _toAuthException(e);
@@ -234,6 +256,12 @@ class AuthService {
     // Already friendly (thrown by our own code above).
     if (error is AuthException) {
       return error;
+    }
+
+    // Saving the profile took too long (see NetworkConstants).
+    if (error is TimeoutException) {
+      return AuthException(
+          'This is taking too long. Please check your internet connection and try again.');
     }
 
     // Errors from Firebase Authentication.

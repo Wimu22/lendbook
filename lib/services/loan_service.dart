@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/loan.dart';
 import '../models/payment.dart';
 import '../models/user_model.dart';
+import '../utils/network_constants.dart';
 import 'loan_exception.dart';
 
 /// Talks to the Firestore "loans" collection (and each loan's "payments"
@@ -12,6 +15,12 @@ import 'loan_exception.dart';
 /// something goes wrong.
 class LoanService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // Normally, when there is no internet, Firestore quietly answers from the
+  // copy saved on the phone. That is fine for showing lists, but not for
+  // checks before a save: those need the real data. With this option the
+  // read fails with "unavailable" instead of using the phone's copy.
+  static const GetOptions _serverOnly = GetOptions(source: Source.server);
 
   /// Shortcuts to the two collections we use.
   CollectionReference<Map<String, dynamic>> get _loans =>
@@ -27,7 +36,8 @@ class LoanService {
       final QuerySnapshot<Map<String, dynamic>> result = await _users
           .where('username', isEqualTo: username.trim().toLowerCase())
           .limit(1)
-          .get();
+          // Offline, the phone's copy would wrongly say "user not found".
+          .get(_serverOnly);
       if (result.docs.isEmpty) {
         return null;
       }
@@ -70,9 +80,9 @@ class LoanService {
         createdAt: DateTime.now(),
       );
 
-      final DocumentReference<Map<String, dynamic>> doc = await _loans.add(
-        loan.toMap(),
-      );
+      final DocumentReference<Map<String, dynamic>> doc = await _loans
+          .add(loan.toMap())
+          .timeout(NetworkConstants.saveTimeout);
 
       // Return the same loan, now with its real id.
       return Loan.fromMap(doc.id, loan.toMap());
@@ -92,6 +102,7 @@ class LoanService {
       final QuerySnapshot<Map<String, dynamic>> result = await _loans
           .where('participants', arrayContains: uid)
           .get();
+      _checkNotMissing(result);
 
       final List<Loan> loans = [];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
@@ -111,7 +122,7 @@ class LoanService {
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc = await _loans
           .doc(loanId)
-          .get();
+          .get(_serverOnly);
       final Map<String, dynamic>? data = doc.data();
       if (!doc.exists || data == null) {
         return null;
@@ -127,7 +138,10 @@ class LoanService {
   /// changing the other fields.
   Future<void> updateStatus(String loanId, String newStatus) async {
     try {
-      await _loans.doc(loanId).update({'status': newStatus});
+      await _loans
+          .doc(loanId)
+          .update({'status': newStatus})
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toLoanException(e, 'Could not update the loan. Please try again.');
     }
@@ -136,7 +150,7 @@ class LoanService {
   /// Deletes a loan (used when the borrower cancels a pending request).
   Future<void> deleteLoan(String loanId) async {
     try {
-      await _loans.doc(loanId).delete();
+      await _loans.doc(loanId).delete().timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toLoanException(
         e,
@@ -156,6 +170,7 @@ class LoanService {
     try {
       final QuerySnapshot<Map<String, dynamic>> result = await _payments(loanId)
           .get();
+      _checkNotMissing(result);
 
       final List<Payment> payments = [];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
@@ -182,7 +197,7 @@ class LoanService {
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc = await _payments(loanId)
           .doc(paymentId)
-          .get();
+          .get(_serverOnly);
       final Map<String, dynamic>? data = doc.data();
       if (!doc.exists || data == null) {
         return null;
@@ -206,7 +221,9 @@ class LoanService {
         confirmed: false,
         createdAt: DateTime.now(),
       );
-      await _payments(loanId).add(payment.toMap());
+      await _payments(loanId)
+          .add(payment.toMap())
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toLoanException(
         e,
@@ -218,7 +235,10 @@ class LoanService {
   /// Deletes a payment (the borrower removes one that is not confirmed).
   Future<void> deletePayment(String loanId, String paymentId) async {
     try {
-      await _payments(loanId).doc(paymentId).delete();
+      await _payments(loanId)
+          .doc(paymentId)
+          .delete()
+          .timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toLoanException(
         e,
@@ -242,11 +262,21 @@ class LoanService {
       batch.update(_loans.doc(loanId), {
         'paidAmount': FieldValue.increment(payment.amount),
       });
-      await batch.commit();
+      await batch.commit().timeout(NetworkConstants.saveTimeout);
     } catch (e) {
       throw _toLoanException(
         e,
         'Could not confirm the payment. Please try again.',
+      );
+    }
+  }
+
+  /// Offline, a list that was never loaded on this phone comes back EMPTY
+  /// instead of failing. Then we must say "no internet", not "no loans".
+  void _checkNotMissing(QuerySnapshot<Map<String, dynamic>> result) {
+    if (result.docs.isEmpty && result.metadata.isFromCache) {
+      throw LoanException(
+        'No internet connection. Please check your connection and try again.',
       );
     }
   }
@@ -257,6 +287,10 @@ class LoanService {
     // Already friendly (thrown by our own code above).
     if (error is LoanException) {
       return error;
+    }
+
+    if (error is TimeoutException) {
+      return LoanException(NetworkConstants.slowSaveMessage);
     }
 
     if (error is FirebaseException) {

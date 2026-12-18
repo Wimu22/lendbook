@@ -99,6 +99,7 @@ class DashboardScreen extends StatelessWidget {
     // watch: rebuild when the cash entries or the loans change.
     final CashProvider cash = context.watch<CashProvider>();
     final LoanProvider loans = context.watch<LoanProvider>();
+    final bool isLoggingOut = context.watch<AuthProvider>().isLoading;
     final ThemeData theme = Theme.of(context);
 
     return Scaffold(
@@ -108,7 +109,8 @@ class DashboardScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),
-            onPressed: () => _confirmLogout(context),
+            // Disabled while logging out, so it can't be tapped twice.
+            onPressed: isLoggingOut ? null : () => _confirmLogout(context),
           ),
           // The three-dot menu. Only one item for now.
           PopupMenuButton<String>(

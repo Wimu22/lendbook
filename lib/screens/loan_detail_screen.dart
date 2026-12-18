@@ -7,6 +7,7 @@ import '../providers/loan_provider.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_payment_dialog.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/offline_banner.dart';
 import '../widgets/payment_tile.dart';
 
 /// Shows one loan in full, with the actions the user is allowed to do
@@ -42,6 +43,11 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     final LoanProvider provider = context.read<LoanProvider>();
     await provider.loadMyLoans();
     await provider.loadPayments(widget.loan.id);
+    if (!mounted) return;
+    // Tell the user if the old data on the screen could not be updated.
+    final String? error =
+        provider.loadErrorMessage ?? provider.paymentsErrorMessage;
+    if (error != null) _showMessage(error);
   }
 
   void _showMessage(String message) {
@@ -227,21 +233,28 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Loan Detail')),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          children: [
-            // Reuse the same card as the Loans list: amount, other person,
-            // due date, status chip and progress. No onTap: we are already
-            // on the detail screen.
-            LoanCard(loan: loan, otherUsername: otherUsername),
-            _buildInfoCard(provider, loan, iAmLender, otherUsername),
-            _buildActions(provider, loan, iAmLender, otherUsername),
-            if (hasPayments) _buildPayments(provider, loan, iAmLender),
-          ],
-        ),
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                children: [
+                  // Reuse the same card as the Loans list: amount, other person,
+                  // due date, status chip and progress. No onTap: we are already
+                  // on the detail screen.
+                  LoanCard(loan: loan, otherUsername: otherUsername),
+                  _buildInfoCard(provider, loan, iAmLender, otherUsername),
+                  _buildActions(provider, loan, iAmLender, otherUsername),
+                  if (hasPayments) _buildPayments(provider, loan, iAmLender),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

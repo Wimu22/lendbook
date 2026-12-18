@@ -20,6 +20,22 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    // If restoring a saved login failed when the app opened, say why the
+    // Login screen is shown. Wait for the first frame: a SnackBar needs a
+    // screen to appear on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final String? error = context.read<AuthProvider>().errorMessage;
+      if (error != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
+      }
+    });
+  }
+
+  @override
   void dispose() {
     // Free the controllers when the screen closes.
     _emailController.dispose();

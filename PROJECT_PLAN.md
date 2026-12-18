@@ -37,6 +37,7 @@ and lenders feel awkward reminding borrowers.
 | State management | Provider (ChangeNotifier) |
 | Reminders | flutter_local_notifications (scheduled on the phone) |
 | Dates / money format | intl |
+| Offline check | connectivity_plus |
 
 Firebase plan: **free Spark plan only**. No Cloud Functions, no FCM push between phones.
 
@@ -241,7 +242,7 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 5.4 Dashboard screen
 
 ### Day 6 – Thu 17 Dec – Errors, polish, release
-- [ ] 6.1 Internet/error handling review across the app
+- [x] 6.1 Internet/error handling review across the app
 - [ ] 6.2 UI polish: colours, icons, empty states, loading indicators
 - [ ] 6.3 App name and icon; README for GitHub
 - [ ] 6.4 Release keystore, release SHA-1 in Firebase, release APK

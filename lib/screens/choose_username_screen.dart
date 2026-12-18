@@ -44,7 +44,13 @@ class _ChooseUsernameScreenState extends State<ChooseUsernameScreen> {
 
   Future<void> _cancel() async {
     // Log out of the half-finished Google sign-in and go back to Login.
-    await context.read<AuthProvider>().logout();
+    final AuthProvider auth = context.read<AuthProvider>();
+    final bool success = await auth.logout();
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.errorMessage ?? 'Could not cancel.')),
+      );
+    }
   }
 
   @override

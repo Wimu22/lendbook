@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/notification_model.dart';
+import '../services/connectivity_service.dart';
 import '../services/notification_exception.dart';
 import '../services/notification_service.dart';
 
@@ -10,12 +11,14 @@ import '../services/notification_service.dart';
 /// then notifyListeners() so the screens rebuild.
 class NotificationProvider extends ChangeNotifier {
   final NotificationService _notificationService = NotificationService();
+  final ConnectivityService _connectivityService = ConnectivityService();
 
   // The logged-in user's uid, or null when nobody is logged in.
   // Set by setUser(), which main.dart calls whenever AuthProvider changes.
   String? _uid;
   List<NotificationModel> _notifications = [];
   bool _isLoading = false;
+  bool _isMarkingAll = false;
   String? _loadErrorMessage;
   String? _errorMessage;
 
@@ -30,6 +33,9 @@ class NotificationProvider extends ChangeNotifier {
   /// True while the list is being loaded (show a loading indicator).
   bool get isLoading => _isLoading;
 
+  /// True while "Mark all as read" is being saved (disable its button).
+  bool get isMarkingAll => _isMarkingAll;
+
   /// Why the list could not be loaded, or null if it loaded fine.
   String? get loadErrorMessage => _loadErrorMessage;
 
@@ -43,6 +49,7 @@ class NotificationProvider extends ChangeNotifier {
     _uid = uid;
     _notifications = [];
     _isLoading = false;
+    _isMarkingAll = false;
     _loadErrorMessage = null;
     _errorMessage = null;
     // No notifyListeners() here: this runs while Flutter is building.
@@ -84,6 +91,7 @@ class NotificationProvider extends ChangeNotifier {
     _errorMessage = null;
     bool success = false;
     try {
+      await _requireInternet();
       await _notificationService.markAsRead(notification.id);
       // Update our copy so the bold text, dot and badge go away at once.
       _notifications = _notifications.map((NotificationModel n) {
@@ -109,9 +117,13 @@ class NotificationProvider extends ChangeNotifier {
     }
     if (unreadIds.isEmpty) return true;
 
+    _isMarkingAll = true;
     _errorMessage = null;
+    notifyListeners();
+
     bool success = false;
     try {
+      await _requireInternet();
       await _notificationService.markAllAsRead(unreadIds);
       _notifications = _notifications.map(_asRead).toList();
       success = true;
@@ -121,8 +133,20 @@ class NotificationProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    _isMarkingAll = false;
     notifyListeners();
     return success;
+  }
+
+  /// Stops an action when the phone is offline. An offline Firestore save
+  /// does not fail, it just waits, so we have to check this ourselves.
+  Future<void> _requireInternet() async {
+    if (await _connectivityService.isOffline()) {
+      throw NotificationException(
+        "You're offline. Connect to the internet to mark notifications as "
+        'read.',
+      );
+    }
   }
 
   /// A copy of [n] with isRead = true. (The model's fields are final, so we

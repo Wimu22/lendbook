@@ -4,6 +4,7 @@ import '../models/loan.dart';
 import '../models/notification_model.dart';
 import '../models/payment.dart';
 import '../models/user_model.dart';
+import '../services/connectivity_service.dart';
 import '../services/loan_exception.dart';
 import '../services/loan_service.dart';
 import '../services/notification_exception.dart';
@@ -19,6 +20,7 @@ class LoanProvider extends ChangeNotifier {
   final LoanService _loanService = LoanService();
   final NotificationService _notificationService = NotificationService();
   final ReminderService _reminderService = ReminderService();
+  final ConnectivityService _connectivityService = ConnectivityService();
 
   // The logged-in user, or null when nobody is logged in.
   // Set by setUser(), which main.dart calls whenever AuthProvider changes.
@@ -254,6 +256,7 @@ class LoanProvider extends ChangeNotifier {
 
     UserModel? found;
     try {
+      await _requireInternet('search for a user');
       found = await _loanService.findUserByUsername(cleanUsername);
       if (found == null) {
         _errorMessage = 'User not found. Check the username and try again.';
@@ -290,6 +293,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('send a loan request');
       final Loan loan = await _loanService.createLoanRequest(
         borrower: me,
         lender: lender,
@@ -350,6 +354,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('answer this request');
       // Check the latest copy first: the borrower may have cancelled it,
       // or it may already be answered on another phone.
       _errorMessage = await _checkStillPending(loan.id);
@@ -381,12 +386,11 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    // Read the loans again from Firestore so this loan and the Loans list
+    // show exactly what is saved. Stay busy until then (no double taps).
+    await loadMyLoans();
     _isBusy = false;
     notifyListeners();
-
-    // Read the loans again from Firestore so this loan and the Loans list
-    // show exactly what is saved.
-    await loadMyLoans();
     return success;
   }
 
@@ -412,6 +416,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('cancel this request');
       // The lender may have accepted it a moment ago; then it can't be
       // cancelled any more.
       _errorMessage = await _checkStillPending(loan.id);
@@ -426,10 +431,9 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    await loadMyLoans();
     _isBusy = false;
     notifyListeners();
-
-    await loadMyLoans();
     return success;
   }
 
@@ -455,6 +459,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('mark this loan as paid');
       // Check the latest loan and payments, not our copies: the borrower
       // may have added a new payment a moment ago.
       final Loan? latest = await _loanService.getLoan(loan.id);
@@ -492,10 +497,11 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    // Stay busy until the new data is loaded. Otherwise the buttons work
+    // again too early, and a second tap could save the same thing twice.
+    await _refreshAfterPaymentChange(loan.id);
     _isBusy = false;
     notifyListeners();
-
-    await _refreshAfterPaymentChange(loan.id);
     return success;
   }
 
@@ -544,6 +550,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('send a reminder');
       // Use the latest loan, so the reminder shows the real remaining
       // amount and is not sent for a loan that is already paid.
       final Loan? latest = await _loanService.getLoan(loan.id);
@@ -658,6 +665,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('add a payment');
       // Use the latest loan and payments from Firestore, not our copies:
       // the lender may have confirmed a payment in the meantime.
       final Loan? latest = await _loanService.getLoan(loan.id);
@@ -692,10 +700,11 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    // Stay busy until the new data is loaded. Otherwise the buttons work
+    // again too early, and a second tap could save the same thing twice.
+    await _refreshAfterPaymentChange(loan.id);
     _isBusy = false;
     notifyListeners();
-
-    await _refreshAfterPaymentChange(loan.id);
     return success;
   }
 
@@ -719,6 +728,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('delete this payment');
       // The lender may have confirmed it a moment ago. A confirmed payment
       // is already counted in paidAmount, so it must not be deleted.
       final Payment? latest = await _loanService.getPayment(
@@ -739,10 +749,11 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    // Stay busy until the new data is loaded. Otherwise the buttons work
+    // again too early, and a second tap could save the same thing twice.
+    await _refreshAfterPaymentChange(loan.id);
     _isBusy = false;
     notifyListeners();
-
-    await _refreshAfterPaymentChange(loan.id);
     return success;
   }
 
@@ -768,6 +779,7 @@ class LoanProvider extends ChangeNotifier {
 
     bool success = false;
     try {
+      await _requireInternet('confirm this payment');
       // Read both again. This stops a payment being counted twice (e.g.
       // the lender taps Confirm on two phones) or a deleted one counted.
       final Payment? latestPayment = await _loanService.getPayment(
@@ -807,11 +819,25 @@ class LoanProvider extends ChangeNotifier {
       _errorMessage = 'Something went wrong. Please try again.';
     }
 
+    // Stay busy until the new data is loaded. Otherwise the buttons work
+    // again too early, and a second tap could save the same thing twice.
+    await _refreshAfterPaymentChange(loan.id);
     _isBusy = false;
     notifyListeners();
-
-    await _refreshAfterPaymentChange(loan.id);
     return success;
+  }
+
+  /// Stops an action when the phone is offline, with a clear message.
+  /// Called first inside every action's try block. [action] finishes the
+  /// sentence, e.g. "send a loan request".
+  /// This matters because an offline Firestore save does not fail: it would
+  /// wait in a queue and be sent later without the user knowing.
+  Future<void> _requireInternet(String action) async {
+    if (await _connectivityService.isOffline()) {
+      throw LoanException(
+        "You're offline. Connect to the internet to $action.",
+      );
+    }
   }
 
   /// Creates a notification for the other user of a loan.
