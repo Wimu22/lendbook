@@ -39,8 +39,10 @@ class ReminderService {
   /// Gets the plugin ready. Called once in main.dart before runApp().
   static Future<void> init() async {
     const InitializationSettings settings = InitializationSettings(
-      // The small icon in the status bar: the app's launcher icon.
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      // The small icon in the status bar (res/drawable/ic_notification.xml).
+      // Android only uses its shape, so our solid red app icon would show
+      // as a plain white square here.
+      android: AndroidInitializationSettings('ic_notification'),
     );
     await _plugin.initialize(settings: settings);
   }
