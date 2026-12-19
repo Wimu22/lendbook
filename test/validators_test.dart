@@ -27,4 +27,37 @@ void main() {
     expect(Validators.confirmPassword('secret2', 'secret1'), isNotNull);
     expect(Validators.confirmPassword('', 'secret1'), isNotNull);
   });
+
+  test('Cash entry title is required', () {
+    expect(Validators.title('Salary'), isNull);
+    expect(Validators.title(''), isNotNull);
+    expect(Validators.title('   '), isNotNull); // only spaces
+  });
+
+  test('Amount must be a number greater than 0', () {
+    expect(Validators.amount('250.50'), isNull);
+    expect(Validators.amount('5,000'), isNull); // commas are allowed
+    expect(Validators.amount(''), isNotNull);
+    expect(Validators.amount('abc'), isNotNull);
+    expect(Validators.amount('0'), isNotNull);
+    expect(Validators.amount('-10'), isNotNull);
+  });
+
+  test('Payment cannot be more than what is left to pay', () {
+    expect(Validators.paymentAmount('2000', 3000), isNull);
+    expect(Validators.paymentAmount('3000', 3000), isNull); // exactly the rest
+    expect(Validators.paymentAmount('3000.01', 3000), isNotNull);
+    expect(Validators.paymentAmount('0', 3000), isNotNull);
+  });
+
+  test('Due date must be in the future', () {
+    final DateTime now = DateTime.now();
+    final DateTime tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final DateTime yesterday = DateTime(now.year, now.month, now.day - 1);
+
+    expect(Validators.dueDate(tomorrow), isNull);
+    expect(Validators.dueDate(now), isNotNull); // today is not allowed
+    expect(Validators.dueDate(yesterday), isNotNull);
+    expect(Validators.dueDate(null), isNotNull);
+  });
 }

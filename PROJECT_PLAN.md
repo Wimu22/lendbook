@@ -246,7 +246,8 @@ an icon, or a text label (e.g. status chip "Pending").
 - [x] 6.2 UI polish: colours, icons, empty states, loading indicators
 - [x] 6.3 App name and icon; README for GitHub
 - [x] 6.4 Release keystore, release SHA-1 in Firebase, release APK
-- [ ] 6.5 Test cases (5–10) and screenshots
+- [x] 6.5 Test cases (docs/TEST_CASES.md) and unit tests
+- [ ] 6.6 Do the test cases on a phone, fill in the results, and take screenshots
 
 ### After coding
 - 18–19 Dec: report, diagrams, demo video, slides, Google Drive links
